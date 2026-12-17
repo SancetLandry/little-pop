@@ -31,15 +31,17 @@ LittlePop.catalog = (() => {
   const goldChance=.01, goldReward=10, diamondChance=.0015, diamondReward=50, explosiveChance=.006;
   const items=type=>type==='skin'?skins:type==='effect'?effects:type==='sound'?sounds:[];
   const get=(type,id)=>items(type).find(i=>i.id===id);
-  function freshSpecials(n,excluded=[],previousGold=null){
+  function freshSpecials(n,excluded=[],previousGold=null,rates={}){
+    const gChance=Number.isFinite(rates.goldChance)?Math.max(goldChance,Math.min(.011,rates.goldChance)):goldChance;
+    const dChance=Number.isFinite(rates.diamondChance)?Math.max(diamondChance,Math.min(.0017,rates.diamondChance)):diamondChance;
     const gold=previousGold===null?[]:[...previousGold],diamond=[],explosive=[];
     const excludedSet=new Set([...excluded,...gold]);
     for(let i=0;i<n;i++){
       if(excludedSet.has(i))continue;
       const r=Math.random();
-      if(previousGold===null&&r<goldChance)gold.push(i);
-      else if(r<(previousGold===null?goldChance:0)+diamondChance)diamond.push(i);
-      else if(r<(previousGold===null?goldChance:0)+diamondChance+explosiveChance)explosive.push(i);
+      if(previousGold===null&&r<gChance)gold.push(i);
+      else if(r<(previousGold===null?gChance:0)+dChance)diamond.push(i);
+      else if(r<(previousGold===null?gChance:0)+dChance+explosiveChance)explosive.push(i);
     }
     return {gold,diamond,explosive};
   }

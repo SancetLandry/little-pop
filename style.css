@@ -162,3 +162,59 @@ input[role=switch]:checked::after{transform:translateX(20px)}
   .settings-dialog{max-height:calc(100dvh - 82px)}
 }
 @media(max-width:340px){.shop-tabs button{font-size:11px;padding:7px 8px}.shop-balance{font-size:14px}}
+
+/* V0.5 — progression et arbre de talents. */
+.talents-open{display:flex;align-items:center;gap:6px;position:relative;background:#b9a6e3;min-height:45px;padding:10px 15px}
+.talents-open:hover:not(:disabled){background:#cab8f4}
+.talents-open svg{width:20px;height:20px;flex:none}
+#hud-level{font-size:13px;white-space:nowrap}
+#hud-talent-points{position:absolute;right:-5px;top:-6px;background:#f4c34e;color:#293f46;font-size:12px;padding:3px 6px;border-radius:50%;min-width:20px;text-align:center}
+.talents-dialog{width:min(710px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border-radius:44px 65px 38px 52px / 55px 41px 61px 40px;padding:23px 26px 19px}
+.talents-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.talents-header h2{color:var(--deep-teal);font-size:29px;letter-spacing:-.035em;margin:0;font-weight:900}
+.talent-summary{display:flex;align-items:center;gap:18px;margin:12px 0}
+.talent-level-info{flex:1;min-width:0;display:grid;grid-template-columns:1fr;gap:4px}
+.talent-level-info progress{appearance:none;width:100%;height:8px;overflow:hidden;border:0;border-radius:100px;background:#e8d6ac}
+.talent-level-info progress::-webkit-progress-bar{background:#e8d6ac;border-radius:99px}
+.talent-level-info progress::-webkit-progress-value{background:var(--teal);border-radius:99px}
+.talent-level-info progress::-moz-progress-bar{background:var(--teal);border-radius:99px}
+.talent-level-info small,.talent-point-box small{font-size:11px;color:var(--muted)}
+.talent-point-box{background:#e3d6fa;border-radius:36% 45% 45% 37% / 50%;padding:10px 14px;display:grid;text-align:center;gap:2px;min-width:105px}
+.talent-point-box>span{font-size:24px;color:#674c99}
+.talent-hint{margin:8px 0 12px;color:var(--muted);font-size:12px}
+.talent-tree{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:1px 0 10px}
+.talent-branch{display:flex;flex-direction:column;align-items:stretch;gap:13px;min-width:0;position:relative}
+.talent-branch h3{margin:0;text-align:center;color:var(--branch);font-size:15px}
+.talent-node{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:7px 5px 9px;width:100%;min-width:0;background:#f4e4b7;box-shadow:none;border:2px solid transparent;border-radius:35px 41px 29px 35px / 32px 38px 34px 38px}
+.talent-node:not(:nth-child(2))::before{content:"";position:absolute;height:13px;width:2px;top:-15px;background:var(--branch);opacity:.5}
+.talent-node:hover:not(:disabled){transform:none;background:#f1d9a3}
+.talent-node.acquired{background:#cee1b0}
+.talent-node.selected{border-color:var(--branch)}
+.talent-node.locked{background:#ecdfc3}
+.talent-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:48% 46% 52% 47%;background:var(--branch);color:#fff;font-size:16px;font-weight:900}
+.talent-node.locked .talent-mark{opacity:.55}
+.talent-node strong{font-size:12px;text-align:center;line-height:1.15}
+.talent-node small{color:var(--muted);font-size:10px}
+.talent-details{display:flex;align-items:center;justify-content:space-between;gap:13px;background:#f4e4b7;border-radius:26px 34px 29px 22px;padding:13px 15px;margin-top:3px}
+.talent-details h3{margin:0 0 3px;font-size:16px}
+.talent-details p{margin:0 0 2px;font-size:13px;color:var(--ink)}
+.talent-details small{color:var(--muted);font-size:11px}
+#talent-action{background:#f4c34e;font-size:12px;flex:none}
+.talents-footer{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-top:10px}
+#talent-reset{background:#e8d6ac;min-height:35px;font-size:11px;padding:7px 12px}
+#talent-message{font-size:12px;color:var(--muted);text-align:right}
+@media(max-width:600px){
+  .talents-open{min-height:42px;width:42px;padding:0;justify-content:center;flex:none}
+  #hud-level{display:none}
+  .top-actions{gap:5px}
+  .talents-dialog{padding:16px 13px 14px;border-radius:30px 42px 33px 40px}
+  .talent-summary{gap:8px}
+  .talent-tree{gap:5px}
+  .talent-node{gap:2px;padding:6px 3px}
+  .talent-node strong{font-size:11px}
+  .talent-branch h3{font-size:12px}
+  .talent-details{flex-wrap:wrap;gap:7px}
+  .talent-details>div{flex:1;min-width:100px}
+  #talent-action{padding:8px 10px}
+}
+@media(max-width:365px){.topbar .wordmark{font-size:27px}.top-actions{gap:3px}.talents-open,.shop-open,.gear{width:34px;height:34px;min-width:34px;min-height:34px}.wallet{padding:6px;font-size:15px;min-width:48px}.wallet .coin{width:18px;height:18px}}

@@ -1,0 +1,68 @@
+/* Arbre de talents : chaque nœud est un bouton accessible. */
+'use strict';
+LittlePop.talentUI=(()=>{
+  function init({state,onChange}){
+    const $=id=>document.getElementById(id),t=LittlePop.talents;
+    const dialog=$('talents-dialog'),tree=$('talent-tree'),message=$('talent-message');
+    let selected='slide1';
+    const fmt=n=>n.toLocaleString('fr-FR');
+    function progress(){
+      const s=t.stats(state);
+      $('talent-level').textContent='Niv. '+s.level;
+      $('talent-points').textContent=fmt(s.points);
+      $('talent-xp').textContent=fmt(s.progress)+' / '+fmt(s.needed)+' XP';
+      $('talent-progress').max=s.needed;$('talent-progress').value=s.progress;
+    }
+    function render(){
+      progress();tree.replaceChildren();
+      for(const b of t.branches){
+        const branch=document.createElement('section');branch.className='talent-branch';branch.style.setProperty('--branch',b.color);
+        const heading=document.createElement('h3');heading.textContent=b.name;branch.append(heading);
+        for(const [index,n] of b.nodes.entries()){
+          const acquired=state.unlocked.includes(n.id),enabled=t.active(state,n.id);
+          const btn=document.createElement('button');btn.type='button';btn.className='talent-node';
+          btn.dataset.talent=n.id;
+          btn.classList.add(acquired?'acquired':t.canUnlock(state,n.id)?'available':'locked');
+          if(selected===n.id)btn.classList.add('selected');
+          btn.setAttribute('aria-pressed',String(selected===n.id));
+          const mark=document.createElement('span');mark.className='talent-mark';mark.textContent=acquired?(enabled?'✓':'Ⅱ'):(index+1);
+          const name=document.createElement('strong');name.textContent=n.name;
+          const status=document.createElement('small');status.textContent=acquired?(enabled?'Actif':'Inactif'):state.unlocked.includes(t.get(n.id).requires)||!t.get(n.id).requires?'1 point':'Verrouillé';
+          btn.append(mark,name,status);btn.onclick=()=>{selected=n.id;message.textContent='';render();tree.querySelector('[data-talent="'+n.id+'"]')?.focus()};
+          branch.append(btn);
+        }
+        tree.append(branch);
+      }
+      const node=t.get(selected),acquired=state.unlocked.includes(selected);
+      $('talent-selected').textContent=node.name;
+      $('talent-effect').textContent=node.effect;
+      const action=$('talent-action');
+      if(acquired){
+        const ownOff=state.disabled.includes(selected);
+        action.textContent=ownOff?'Activer':'Désactiver';action.disabled=false;
+        $('talent-prereq').textContent=!t.active(state,selected)&&!ownOff?'Un talent précédent est désactivé.':'Acquis · gratuit à activer ou désactiver';
+      }else{
+        action.textContent='Débloquer · 1 point';action.disabled=!t.canUnlock(state,selected);
+        $('talent-prereq').textContent=node.requires&&!state.unlocked.includes(node.requires)?'Requiert : '+t.get(node.requires).name:t.stats(state).points===0?'Aucun point disponible.':'Talent disponible';
+      }
+      $('talent-reset').disabled=state.unlocked.length===0;
+    }
+    $('talent-action').onclick=()=>{
+      const acquired=state.unlocked.includes(selected);
+      if(acquired?t.toggle(state,selected):t.unlock(state,selected)){
+        onChange();message.textContent=acquired?'Talent mis à jour.':'Talent débloqué !';render();
+      }
+    };
+    $('talent-reset').onclick=()=>{
+      if(!state.unlocked.length)return;
+      // Réinitialisation réversible : tous les points sont rendus, aucun XP perdu.
+      t.reset(state);onChange();message.textContent='Tous tes points sont disponibles.';render();
+    };
+    $('talents-open').onclick=()=>{message.textContent='';render();dialog.showModal()};
+    $('talents-close').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>$('talents-open').focus());
+    dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
+    return {progress};
+  }
+  return {init};
+})();

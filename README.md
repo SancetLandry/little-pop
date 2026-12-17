@@ -1,6 +1,19 @@
-# PopIt! — v0.4.0
+# PopIt! — v0.5.0
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.5 — Arbre de talents
+
+- 1 XP par bulle réellement éclatée, y compris les explosions et les doubles pops. Niveau 2 à 100 XP, niveau 3 à 250 XP, niveau 4 à 450 XP cumulés. Un point par niveau.
+- 9 talents en 3 branches : Dextérité (pop glissé au clic gauche maintenu, 3/4/5 pops par seconde), Impact (5/10/15 % de chance de faire éclater une voisine normale supplémentaire, sans récursion), Fortune (or 1,1 %, diamant 0,17 %, puis 5 % de pièces supplémentaires sur les bulles normales).
+- Les talents débloqués peuvent être désactivés et réactivés, et les points redistribués gratuitement. Les raretés modifiées prennent effet à la prochaine planche. Le pop glissé n'affecte pas les commandes tactiles.
+- Nouvelle clé locale `popit.talents.v1` : XP et talents commencent à zéro, indépendamment de la sauvegarde V3 existante. Les pièces, cosmétiques et planches précédentes restent. Un retour à V0.4 conserve les données de talents mais n'y donne pas d'XP.
+
+### Mise à jour et retour arrière
+
+Décompressez l'archive V0.5.0. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.5.0 - arbre de talents`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+
+Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 
 ## V0.4 — Sons, bulles spéciales, grandes planches
 
@@ -81,6 +94,8 @@ Attention : un dépôt public et une publication rendent le code et le jeu acces
 - `js/sprites.js` : sprites de bulles, cache pixel art.
 - `js/effects.js` : onde, particules, +1, shake et animations d'attente.
 - `js/save.js` : sauvegarde versionnée et validation.
+- `js/talents.js` : progression, talents, bonus et sauvegarde indépendante.
+- `js/talent-ui.js` : arbre de talents et interface.
 - `js/game.js` : logique de jeu, caméra, contrôles et rendu Canvas.
 - `favicon.svg` : icône.
 - `.nojekyll` : fichiers statiques pour GitHub Pages.

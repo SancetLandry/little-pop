@@ -3,9 +3,10 @@
 (() => {
   const $=id=>document.getElementById(id);
   const c=$('board'),ctx=c.getContext('2d');
-  const {boards,save,sprites,catalog,audio,effects:fx}=LittlePop;
+  const {boards,save,sprites,catalog,audio,talents,effects:fx}=LittlePop;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state=save.load(reduced);
+  const talentState=talents.load();let talentUI=null,held=null;
   const popped=new Set(state.popped);
   let gold=new Set(state.gold),diamond=new Set(state.diamond),explosive=new Set(state.explosive);
   let cells=boards.cellsFor(state.layout),w=1,h=1,z=state.zoom,x=0,y=0;
@@ -16,7 +17,8 @@
   $('sound-enabled').checked=!state.muted;$('volume').value=Math.round(state.volume*100);
   function persist(){
     state.popped=[...popped];state.gold=[...gold];state.diamond=[...diamond];state.explosive=[...explosive];state.zoom=z;
-    $('save-status').textContent=save.write(state)?'':'Sauvegarde locale indisponible sur ce navigateur.';
+    const baseOK=save.write(state),talentsOK=talents.write(talentState);
+    $('save-status').textContent=baseOK&&talentsOK?'':'Sauvegarde locale indisponible sur ce navigateur.';
   }
   function updateHUD(){
     $('money').textContent=state.money.toLocaleString('fr-FR');
@@ -24,13 +26,17 @@
     $('count').textContent=popped.size+' / '+cells.length;
     $('board-name').textContent=boards.layouts[state.layout].name;
     $('fit').textContent=Math.round(z*100)+'%';
+    const progression=talents.stats(talentState);
+    $('hud-level').textContent='Niv. '+progression.level;
+    $('hud-talent-points').hidden=!progression.points;
+    $('hud-talent-points').textContent=progression.points;talentUI?.progress();
     $('minus').disabled=z<=.5;$('plus').disabled=z>=3;
   }
   function next(now){
     if(!state.bag.length)state.bag=boards.shuffledBag(state.layout);
     state.layout=state.bag.shift();state.palette=boards.nextPalette(state.palette);
-    state.round++;popped.clear();complete=null;born=now;idles.clear();
-    cells=boards.cellsFor(state.layout);const specials=catalog.freshSpecials(cells.length);gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
+    state.round++;popped.clear();held=null;complete=null;born=now;idles.clear();
+    cells=boards.cellsFor(state.layout);const specials=catalog.freshSpecials(cells.length,[],null,talents.bonuses(talentState));gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
     // Le zoom est conservé; la caméra se recentre sur la nouvelle forme.
     if(down){down.x=0;down.y=0;down.a=down.lastA;down.b=down.lastB;}
     persist();updateHUD();
@@ -118,6 +124,13 @@
     if(i<0||popped.has(i)||complete!==null)return;
     const now=performance.now(),chain=catalog.chain(cells,popped,explosive,i,boards.step);
     if(!chain.length)return;
+    const bonus=talents.bonuses(talentState);
+    const normal=index=>!gold.has(index)&&!diamond.has(index)&&!explosive.has(index);
+    if(chain.length===1&&normal(i)&&bonus.double>0&&Math.random()<bonus.double){
+      const neighbors=cells.map((cell,index)=>({cell,index})).filter(({cell,index})=>index!==i&&!popped.has(index)&&normal(index)&&Math.hypot(cell.x-cells[i].x,cell.y-cells[i].y)<=boards.step*1.42);
+      if(neighbors.length)chain.push(neighbors[Math.floor(Math.random()*neighbors.length)].index);
+    }
+    talentState.xp+=chain.length;
     shakeAt=now;
     let soundSpecial='normal';
     const normalColors=catalog.get('skin',state.skin).colors||boards.palettes[state.palette];
@@ -125,7 +138,7 @@
       popped.add(index);idles.delete(index);
       const special=gold.has(index)?'gold':diamond.has(index)?'diamond':explosive.has(index)?'explosive':'normal';
       if(index===i)soundSpecial=special;
-      const reward=special==='gold'?catalog.goldReward:special==='diamond'?catalog.diamondReward:1;
+      const reward=special==='gold'?catalog.goldReward:special==='diamond'?catalog.diamondReward:special==='normal'?talents.normalReward(talentState):1;
       const colors=special==='gold'?catalog.goldColors:special==='diamond'?catalog.diamondColors:special==='explosive'?catalog.explosiveColors:normalColors;
       effects.push({...cells[index],time:now,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
       state.money+=reward;
@@ -140,9 +153,11 @@
     keyboardIndex=-1;
     if(e.button===2||e.pointerType==='touch'){
       if(down)return;
-      e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
+      held=null;e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
       drag=e.button===2;c.setPointerCapture(e.pointerId);if(drag)c.style.cursor='grabbing';
-    }else if(e.button===0&&!drag){e.preventDefault();pop(hit(a,b));cursor(a,b)}
+    }else if(e.button===0&&!drag){e.preventDefault();pop(hit(a,b));cursor(a,b);
+      if(talents.bonuses(talentState).slide){held={id:e.pointerId,last:performance.now()};c.setPointerCapture(e.pointerId)}
+    }
     requestDraw();
   });
   c.addEventListener('pointermove',e=>{
@@ -152,14 +167,26 @@
       if(!down.touch&&!(e.buttons&2)){cancel();return}
       if(down.touch&&Math.hypot(a-down.a,b-down.b)>5)drag=true;
       if(drag){x=down.x+a-down.a;y=down.y+b-down.b;c.style.cursor='grabbing';requestDraw()}
-    }else cursor(a,b);
+    }else{
+      if(held&&held.id===e.pointerId){
+        if(!(e.buttons&1))held=null;
+        else{
+          const rate=talents.bonuses(talentState).slide,i=hit(a,b);
+          if(rate&&i>=0&&!popped.has(i)&&complete===null&&performance.now()-held.last>=1000/rate){
+            held.last=performance.now();pop(i);
+          }
+        }
+      }
+      cursor(a,b);
+    }
   });
   c.addEventListener('pointerup',e=>{
+    if(held&&held.id===e.pointerId)held=null;
     if(!down||down.id!==e.pointerId)return;
     const [a,b]=pos(e);if(down.touch&&!drag)pop(hit(a,b));
     cancel();cursor(a,b);requestDraw();
   });
-  function cancel(){down=null;drag=false;c.style.cursor='default'}
+  function cancel(){held=null;down=null;drag=false;c.style.cursor='default'}
   c.addEventListener('pointercancel',cancel);c.addEventListener('lostpointercapture',cancel);
   window.addEventListener('blur',cancel);
   c.addEventListener('contextmenu',e=>e.preventDefault());
@@ -216,6 +243,7 @@
   $('zen').onclick=()=>{setZen(true);closeSettings();$('zen-exit').focus()};
   $('zen-exit').onclick=()=>setZen(false);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zen)setZen(false)});
+  talentUI=LittlePop.talentUI.init({state:talentState,onChange:()=>{held=null;persist();updateHUD();requestDraw()}});
   LittlePop.shop.init({state,reduced,onChange:()=>{persist();updateHUD();requestDraw()}});
   $('game').classList.toggle('zen',state.zen);$('zen').setAttribute('aria-pressed',String(state.zen));
   new ResizeObserver(resize).observe(c);

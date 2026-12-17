@@ -7,7 +7,7 @@ function makeGame(){
  const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
  const elements=new Map();
  function node(){
-  return {style:{},dataset:{},children:[],clientWidth:1300,clientHeight:660,checked:true,events:{},getContext:()=>ctx,
+  return {style:{setProperty(){}},dataset:{},children:[],clientWidth:1300,clientHeight:660,checked:true,events:{},getContext:()=>ctx,
     getBoundingClientRect:()=>({left:0,top:0,width:1300,height:660}),addEventListener(k,f){this.events[k]=f},
     setPointerCapture(){},textContent:'',disabled:false,classList:{toggle(){},add(){}},setAttribute(){},focus(){},
     append(...nodes){this.children.push(...nodes)},replaceChildren(...nodes){this.children=nodes},
@@ -20,7 +20,7 @@ function makeGame(){
    requestAnimationFrame:f=>(frame=f,1),cancelAnimationFrame(){},setTimeout:(f,ms)=>(timers.push({f,ms}),timers.length),clearTimeout:()=>{},
    ResizeObserver:class{observe(){}},addEventListener(){}};
  context.window=context;vm.createContext(context);
- for(const file of ['boards','catalog','save','sprites','effects','audio','shop','game'])
+ for(const file of ['boards','catalog','save','sprites','effects','audio','shop','talents','talent-ui','game'])
    vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',file+'.js'),'utf8'),context,{filename:file+'.js'});
  function advance(ms){now+=ms;const f=frame;frame=null;if(f)f(now);}
  advance(1);
@@ -166,3 +166,45 @@ g.context.LittlePop.audio.play('classic',{volume:.65,count:20});assert.equal(sta
 g.context.LittlePop.audio.play('classic',{muted:true});assert.equal(starts,4);
 g.context.LittlePop.audio.play('paper',{volume:.4});assert.equal(starts,5);
 console.log('OK : déclenchement audio, limitation des voix en chaîne et mute.');
+
+// V0.5 : points, sauvegarde indépendante, dépendances et plafond des bonus.
+storage.delete('popit.talents.v1');
+const fresh=g.context.LittlePop.save.load(false);
+Object.assign(fresh,{layout:0,popped:[],gold:[],diamond:[],explosive:[],zoom:1,money:0});
+storage.set('little-pop.v1',JSON.stringify(fresh));g=makeGame();
+const t=g.context.LittlePop.talents, ts=()=>JSON.parse(storage.get(t.key));
+assert.equal(t.level(99),1);assert.equal(t.level(100),2);assert.equal(t.level(249),2);assert.equal(t.level(250),3);assert.equal(t.threshold(4),450);
+assert.equal(ts().xp,0);g.click(0);g.click(0);assert.equal(ts().xp,1);
+let rich={version:1,xp:100,unlocked:[],disabled:[],bonusCarry:0};
+storage.set(t.key,JSON.stringify(rich));g=makeGame();
+g.el('talents-open').onclick();assert.equal(g.el('talents-dialog').open,true);
+assert.equal(g.el('talent-tree').children.length,3);assert.equal(g.el('talent-points').textContent,'1');
+g.el('talent-action').onclick();assert.deepEqual(ts().unlocked,['slide1']);assert.equal(g.state().money,1);
+g.el('talents-close').onclick();
+assert.equal(g.context.LittlePop.talents.bonuses(ts()).slide,3);
+function coord(i){
+ const s=g.state(),b=g.context.LittlePop.boards,l=b.layouts[s.layout],p=b.cellsFor(s.layout)[i];
+ const sc=Math.min(1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
+ return {clientX:650+p.x*sc,clientY:330+p.y*sc};
+}
+g.click(1);g.emit('pointermove',coord(2));assert.equal(ts().xp,101);
+g.advance(334);g.emit('pointermove',coord(2));assert.equal(ts().xp,102);
+g.emit('pointerup',{buttons:0});g.advance(500);g.emit('pointermove',coord(3));assert.equal(ts().xp,102);
+g=makeGame();assert.equal(ts().xp,102);assert.equal(g.state().money,3);
+g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().xp,102);
+rich={version:1,xp:10000,unlocked:[],disabled:[],bonusCarry:0};
+assert.equal(t.unlock(rich,'slide2'),false);
+for(const n of t.nodes)assert.equal(t.unlock(rich,n.id),true);
+assert.equal(t.bonuses(rich).slide,5);assert.equal(t.bonuses(rich).double,.15);
+assert.equal(t.bonuses(rich).goldChance,.011);assert.equal(t.bonuses(rich).diamondChance,.0017);
+assert.equal(Array.from({length:20},()=>t.normalReward(rich)).reduce((a,b)=>a+b),21);
+t.toggle(rich,'slide1');assert.equal(t.bonuses(rich).slide,0);t.toggle(rich,'slide1');assert.equal(t.bonuses(rich).slide,5);
+const testBase=g.state();Object.assign(testBase,{popped:[],money:0,gold:[],diamond:[],explosive:[]});
+storage.set('little-pop.v1',JSON.stringify(testBase));storage.set(t.key,JSON.stringify(rich));g=makeGame();
+vm.runInContext('Math.random=()=>0',g.context);g.click(0);assert.equal(g.state().popped.length,2);assert.equal(ts().xp,10002);
+assert.equal(g.state().money,2);assert.equal(g.state().version,3);
+assert.deepEqual(Array.from(g.context.LittlePop.catalog.freshSpecials(2,[],null,{goldChance:.011}).gold),[0,1]);
+vm.runInContext('Math.random=()=>0.0105',g.context);
+assert.equal(g.context.LittlePop.catalog.freshSpecials(2,[],null,{goldChance:.011}).gold.length,2);
+assert.equal(g.context.LittlePop.catalog.freshSpecials(2).gold.length,0);
+console.log('OK : XP unique, seuils, UI talents, pop glissé limité, double pop, dépendances, bonus, redistribution et sauvegarde V3 indépendante.');

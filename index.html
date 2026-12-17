@@ -7,15 +7,17 @@
   <meta name="description" content="PopIt!, un petit jeu de bulles sans pression.">
   <title>PopIt!</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=040">
-  <script defer src="js/boards.js?v=040"></script>
-  <script defer src="js/catalog.js?v=040"></script>
-  <script defer src="js/save.js?v=040"></script>
-  <script defer src="js/sprites.js?v=040"></script>
-  <script defer src="js/effects.js?v=040"></script>
-  <script defer src="js/audio.js?v=040"></script>
-  <script defer src="js/shop.js?v=040"></script>
-  <script defer src="js/game.js?v=040"></script>
+  <link rel="stylesheet" href="style.css?v=050">
+  <script defer src="js/boards.js?v=050"></script>
+  <script defer src="js/catalog.js?v=050"></script>
+  <script defer src="js/save.js?v=050"></script>
+  <script defer src="js/sprites.js?v=050"></script>
+  <script defer src="js/effects.js?v=050"></script>
+  <script defer src="js/audio.js?v=050"></script>
+  <script defer src="js/shop.js?v=050"></script>
+  <script defer src="js/talents.js?v=050"></script>
+  <script defer src="js/talent-ui.js?v=050"></script>
+  <script defer src="js/game.js?v=050"></script>
 </head>
 <body>
   <main class="game" id="game">
@@ -23,6 +25,9 @@
       <h1 class="wordmark" aria-label="PopIt!">Pop<span class="wordmark-it">It</span><span class="wordmark-bang">!</span></h1>
       <div class="top-actions">
       <button id="shop-open" class="shop-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l2 13H3L5 8zm4 0V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Boutique</button>
+      <button id="talents-open" type="button" class="talents-open" aria-label="Arbre de talents" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v5M5 17v-3q0-4 7-4t7 4v3"/><circle cx="12" cy="3" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg><span id="hud-level">Niv. 1</span><span id="hud-talent-points" hidden>0</span>
+      </button>
       <button id="settings-open" class="icon-button gear" type="button" aria-label="Options" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false" title="Options">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M10 2h4l.6 2.5 2 .8 2.2-1.3 2.2 2.2-1.3 2.2.8 2L23 11v3l-2.5.6-.8 2 1.3 2.2-2.2 2.2-2.2-1.3-2 .8L14 23h-4l-.6-2.5-2-.8-2.2 1.3-2.2-2.2 1.3-2.2-.8-2L1 14v-3l2.5-.6.8-2L3 6.2 5.2 4l2.2 1.3 2-.8L10 2z" transform="translate(2 2) scale(.83)"/>
@@ -69,6 +74,23 @@
       <label class="setting-row volume-row"><span><strong>Volume</strong><small id="volume-value">65%</small></span><input id="volume" type="range" min="0" max="100" step="5" value="65" aria-label="Volume des sons"></label>
       <button id="zen" class="zen-option" type="button" aria-pressed="false"><span><strong>Mode Zen</strong><small>Jouer sans compteur ni interface.</small></span><span aria-hidden="true">↗</span></button>
     </div>
+  </dialog>
+  <dialog id="talents-dialog" class="talents-dialog" aria-labelledby="talents-title">
+    <div class="talents-header">
+      <h2 id="talents-title">Talents</h2>
+      <button id="talents-close" class="icon-button close-button" type="button" aria-label="Fermer les talents">×</button>
+    </div>
+    <div class="talent-summary">
+      <div class="talent-level-info"><strong id="talent-level">Niv. 1</strong><progress id="talent-progress" value="0" max="100"></progress><small id="talent-xp">0 / 100 XP</small></div>
+      <div class="talent-point-box"><span><span aria-hidden="true">◆</span> <strong id="talent-points">0</strong></span><small>Points disponibles</small></div>
+    </div>
+    <p class="talent-hint">1 bulle = 1 XP. Chaque niveau rapporte 1 point.</p>
+    <div id="talent-tree" class="talent-tree"></div>
+    <div class="talent-details">
+      <div><h3 id="talent-selected">Pop glissé</h3><p id="talent-effect"></p><small id="talent-prereq"></small></div>
+      <button id="talent-action" type="button">Débloquer · 1 point</button>
+    </div>
+    <div class="talents-footer"><button id="talent-reset" type="button">Redistribuer les points</button><span id="talent-message" role="status"></span></div>
   </dialog>
   <dialog id="shop" class="shop-dialog" aria-labelledby="shop-title">
     <div class="shop-header">
