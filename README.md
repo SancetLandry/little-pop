@@ -1,8 +1,14 @@
-# Little Pop! — v0.3.0
+# PopIt! — v0.3.1
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
 
-## Nouveautés de la V0.3 — Little Shop
+## Nouveau design de la V0.3.1
+
+Le jeu change de nom : **PopIt!**. L'interface adopte un espace de jeu sans cadre, un fond crème aux accents de couleurs organiques, un logo et des boutons arrondis. La roue crantée ouvre les options (screen shake, bulles vivantes et mode Zen), et la boutique reprend le même style. Les sprites, formes, palettes, effets, prix et sauvegardes de la V0.3 restent inchangés.
+
+Le nom du dépôt GitHub et la clé de sauvegarde `little-pop.v1` restent identiques. Il n'est pas nécessaire de changer l'URL publique. Pour mettre à jour le site existant, glissez les fichiers de la V0.3.1 à la racine du dépôt avec le dossier `js` entier, puis validez un commit. Ne supprimez pas les données du navigateur.
+
+## Nouveautés de la V0.3 — boutique
 
 - Boutique de six skins (classique gratuit, fraise, citron, menthe, galaxie, lave) et six effets (onde classique, étincelles, cœurs, confettis, onde cosmique, éclair).
 - Prévisualisations gratuites en cliquant sur les vignettes. Achat en pièces virtuelles et équipement immédiat. Les objets achetés restent possédés. Un skin non classique remplace la couleur aléatoire des planches.
@@ -12,7 +18,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour du site existant
 
-Décompressez l'archive V0.3. Dans votre dépôt GitHub existant, ouvrez Add file > Upload files.
+Décompressez l'archive V0.3.1. Dans votre dépôt GitHub existant, ouvrez Add file > Upload files.
 Glissez les fichiers racine et, surtout, **le dossier js entier** (pas les cinq ou sept fichiers à plat).
 Le dossier du dépôt doit contenir `index.html`, `style.css`, `js/catalog.js` et `js/shop.js` parmi les autres scripts.
 Validez les remplacements en un seul commit, attendez le succès du déploiement dans Actions puis actualisez le jeu (Ctrl+F5).
@@ -37,7 +43,7 @@ Ouvrez ensuite http://localhost:8000. Si Python n'est pas installé, utilisez pa
 - Boutons − / + : zoom ; pourcentage : recentrer et revenir à 100 %.
 - Tactile : tap pour pop, glissement pour déplacement, boutons pour zoomer.
 - Clavier : Tab jusqu'au canvas, flèches pour passer entre les bulles intactes, Entrée/Espace pour pop.
-- Options : micro screen shake et bulles vivantes.
+- Roue crantée : micro screen shake, bulles vivantes et mode Zen.
 
 Chaque planche terminée donne automatiquement la suivante. Les huit formes sont tirées dans un ordre aléatoire sans répétition avant la fin d'un cycle, avec six palettes aléatoires (pas deux fois la même couleur de suite). La caméra se recentre et conserve le zoom.
 

@@ -3,26 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#368f98">
-  <meta name="description" content="Little Pop, un petit jeu de bulles sans pression.">
-  <title>Little Pop!</title>
+  <meta name="theme-color" content="#f9edce">
+  <meta name="description" content="PopIt!, un petit jeu de bulles sans pression.">
+  <title>PopIt!</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=030">
-  <script defer src="js/boards.js?v=030"></script>
-  <script defer src="js/catalog.js?v=030"></script>
-  <script defer src="js/save.js?v=030"></script>
-  <script defer src="js/sprites.js?v=030"></script>
-  <script defer src="js/effects.js?v=030"></script>
-  <script defer src="js/shop.js?v=030"></script>
-  <script defer src="js/game.js?v=030"></script>
+  <link rel="stylesheet" href="style.css?v=031">
+  <script defer src="js/boards.js?v=031"></script>
+  <script defer src="js/catalog.js?v=031"></script>
+  <script defer src="js/save.js?v=031"></script>
+  <script defer src="js/sprites.js?v=031"></script>
+  <script defer src="js/effects.js?v=031"></script>
+  <script defer src="js/shop.js?v=031"></script>
+  <script defer src="js/game.js?v=031"></script>
 </head>
 <body>
   <main class="game" id="game">
-    <header class="topbar panel">
-      <h1>little pop<span>!</span></h1>
+    <header class="topbar">
+      <h1 class="wordmark" aria-label="PopIt!">Pop<span class="wordmark-it">It</span><span class="wordmark-bang">!</span></h1>
       <div class="top-actions">
       <button id="shop-open" class="shop-open" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l2 13H3L5 8zm4 0V6a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg> Boutique</button>
-      <button id="zen" type="button" aria-pressed="false" title="Mode Zen">Zen</button>
+      <button id="settings-open" class="icon-button gear" type="button" aria-label="Options" aria-haspopup="dialog" aria-controls="settings-dialog" aria-expanded="false" title="Options">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 2h4l.6 2.5 2 .8 2.2-1.3 2.2 2.2-1.3 2.2.8 2L23 11v3l-2.5.6-.8 2 1.3 2.2-2.2 2.2-2.2-1.3-2 .8L14 23h-4l-.6-2.5-2-.8-2.2 1.3-2.2-2.2 1.3-2.2-.8-2L1 14v-3l2.5-.6.8-2L3 6.2 5.2 4l2.2 1.3 2-.8L10 2z" transform="translate(2 2) scale(.83)"/>
+          <circle cx="12" cy="12.4" r="3.2"/>
+        </svg>
+      </button>
       <div class="wallet" aria-label="Pièces virtuelles" role="status">
         <svg class="coin" viewBox="0 0 26 26" aria-hidden="true">
           <path fill="#9d692c" d="M8 1h10v4h4v4h3v9h-4v4h-4v3H8v-3H4v-4H1V9h3V5h4z"/>
@@ -34,21 +39,17 @@
       </div>
       </div>
     </header>
-    <section class="play-panel panel" aria-label="Zone de jeu">
+    <section class="play-panel" aria-label="Zone de jeu">
       <div class="board-header">
-        <span id="round">PLANCHE N° 01</span>
-        <span id="count">0 / 36</span>
+        <div class="board-name" id="board-name">Le carré</div>
+        <div class="board-meta"><span id="round">PLANCHE N° 01</span><span class="meta-dot" aria-hidden="true">·</span><span id="count">0 / 36</span></div>
       </div>
-      <div class="board-name" id="board-name">Le carré</div>
       <div class="canvas-wrap">
         <canvas id="board" aria-label="Planche de bulles. Cliquez sur les bulles pour les éclater." tabindex="0"></canvas>
       </div>
       <div class="toolbar">
         <button id="zen-exit" class="zen-exit" type="button">Quitter Zen <span class="desktop-hint">(Échap)</span></button>
-        <div class="settings">
-          <label><input id="shake" type="checkbox" checked> Screen shake</label>
-          <label><input id="life" type="checkbox" checked> Bulles vivantes</label>
-        </div>
+
         <div class="zoom" aria-label="Zoom de la grille">
           <button type="button" id="minus" aria-label="Dézoomer" title="Dézoomer">−</button>
           <button type="button" id="fit" aria-label="Recentrer la grille et réinitialiser le zoom" title="Recentrer">100%</button>
@@ -58,9 +59,17 @@
     </section>
     <footer><span class="desktop-hint">Clic gauche : pop · Clic droit maintenu : déplacer · Molette : zoom</span><span class="touch-hint">Toucher : pop · Glisser : déplacer · + / − : zoom</span><span id="save-status" role="status"></span></footer>
   </main>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <div class="settings-head"><h2 id="settings-title">Options</h2><button id="settings-close" class="icon-button close-button" type="button" aria-label="Fermer les options">×</button></div>
+    <div class="settings">
+      <label class="setting-row"><span><strong>Screen shake</strong><small>Une légère secousse à chaque pop.</small></span><input id="shake" type="checkbox" checked role="switch"></label>
+      <label class="setting-row"><span><strong>Bulles vivantes</strong><small>Des mouvements aléatoires sur la planche.</small></span><input id="life" type="checkbox" checked role="switch"></label>
+      <button id="zen" class="zen-option" type="button" aria-pressed="false"><span><strong>Mode Zen</strong><small>Jouer sans compteur ni interface.</small></span><span aria-hidden="true">↗</span></button>
+    </div>
+  </dialog>
   <dialog id="shop" class="shop-dialog" aria-labelledby="shop-title">
     <div class="shop-header">
-      <div><h2 id="shop-title">little shop!</h2><p>Personnalise tes bulles et leurs pops.</p></div>
+      <div><h2 id="shop-title">Boutique</h2></div>
       <button type="button" id="shop-close" aria-label="Fermer la boutique">×</button>
     </div>
     <div class="shop-bar">

@@ -97,3 +97,10 @@ g.el('tab-effect').onclick();cards=g.el('shop-items').children;assert.equal(card
 assert.equal(cards[1].children[3].disabled,true);
 g.el('shop-close').onclick();assert.equal(g.el('shop').open,false);
 console.log('OK : boutique, catégories, aperçu gratuit, achat réel via bouton, état équipé et solde insuffisant.');
+
+g.el('settings-open').onclick();assert.equal(g.el('settings-dialog').open,true);
+g.el('settings-close').onclick();assert.equal(g.el('settings-dialog').open,false);
+g.el('settings-open').onclick();g.el('zen').onclick();
+assert.equal(g.state().zen,true);assert.equal(g.el('settings-dialog').open,false);
+g.el('zen-exit').onclick();assert.equal(g.state().zen,false);
+console.log('OK : roue crantée, ouverture/fermeture du panneau et mode Zen depuis les options.');

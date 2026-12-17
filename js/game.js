@@ -177,7 +177,27 @@
     state.zen=enabled;$('game').classList.toggle('zen',enabled);
     $('zen').setAttribute('aria-pressed',String(enabled));persist();requestDraw();
   }
-  $('zen').onclick=()=>setZen(true);
+  const settingsDialog=$('settings-dialog');
+  const settingsOpen=$('settings-open');
+  function openSettings(){
+    settingsDialog.showModal();
+    settingsOpen.setAttribute('aria-expanded','true');
+  }
+  function closeSettings(){
+    if(settingsDialog.open)settingsDialog.close();
+  }
+  settingsOpen.onclick=openSettings;
+  $('settings-close').onclick=closeSettings;
+  settingsDialog.addEventListener('close',()=>{
+    settingsOpen.setAttribute('aria-expanded','false');
+    if(!state.zen)settingsOpen.focus();
+  });
+  settingsDialog.addEventListener('click',e=>{
+    if(e.target!==settingsDialog)return;
+    const r=settingsDialog.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSettings();
+  });
+  $('zen').onclick=()=>{setZen(true);closeSettings();$('zen-exit').focus()};
   $('zen-exit').onclick=()=>setZen(false);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zen)setZen(false)});
   LittlePop.shop.init({state,reduced,onChange:()=>{persist();updateHUD();requestDraw()}});
