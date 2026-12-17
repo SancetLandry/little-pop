@@ -18,7 +18,7 @@ const assert = require('node:assert/strict');
  await page.locator('#life').uncheck();
  await page.locator('#shake').uncheck();
  await page.locator('#settings-close').click();
- const firstReward=(await state()).gold.includes(0)?10:1;const a=await coord(0);await page.mouse.click(a.x,a.y);
+ await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('little-pop.v1'));s.gold=[];s.diamond=[];s.explosive=[];localStorage.setItem('little-pop.v1',JSON.stringify(s))});await page.reload();const firstReward=1;const a=await coord(0);await page.mouse.click(a.x,a.y);
  assert.equal((await state()).money,firstReward); await page.mouse.click(a.x,a.y);assert.equal((await state()).money,firstReward);
  await page.reload();assert.equal((await state()).money,firstReward);assert.deepEqual((await state()).popped,[0]);assert.equal(await page.locator('#life').isChecked(),false);
  await page.locator('#plus').click();assert.equal(await page.locator('#fit').innerText(),'125%');
@@ -35,9 +35,9 @@ const assert = require('node:assert/strict');
   last=before.layout;previousPalette=before.palette;
   if(r<=8){assert.ok(!seen.has(last));seen.add(last)}
   const n=await page.evaluate(i=>LittlePop.boards.cellsFor(i).length,before.layout);
-  for(let i=0;i<n;i++){if(before.popped.includes(i))continue;const p=await coord(i);await page.mouse.click(p.x,p.y)}
+  for(let i=0;i<n;i++){const current=await state();if(current.round!==r)break;if(current.popped.includes(i))continue;const p=await coord(i);await page.mouse.click(p.x,p.y)}
   await page.waitForFunction(r=>JSON.parse(localStorage.getItem('little-pop.v1')).round===r+1,r);
-  assert.equal((await state()).money,before.money+n-before.popped.length+9*before.gold.filter(i=>!before.popped.includes(i)).length);
+  assert.equal((await state()).money,before.money+n-before.popped.length+9*before.gold.filter(i=>!before.popped.includes(i)).length+49*before.diamond.filter(i=>!before.popped.includes(i)).length);
  }
  assert.equal(seen.size,8);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight),false);
@@ -47,6 +47,7 @@ const assert = require('node:assert/strict');
  await page.locator('[data-item="strawberry"]').click();assert.equal((await state()).money,850);
  assert.equal((await state()).skin,'strawberry');
  await page.locator('#tab-effect').click();await page.locator('[data-item="sparkles"]').click();assert.equal((await state()).money,600);
+ await page.locator('#tab-sound').click();await page.locator('[data-item="soap"]').click();assert.equal((await state()).money,450);assert.equal((await state()).sound,'soap');
  await page.locator('#shop-close').click();await page.locator('#settings-open').click();await page.locator('#zen').click();
  assert.equal(await page.locator('.topbar').isVisible(),false);assert.equal((await state()).zen,true);
  await page.keyboard.press('Escape');assert.equal((await state()).zen,false);
@@ -56,9 +57,10 @@ const assert = require('node:assert/strict');
  const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
  await phone.goto(process.env.TEST_URL||'http://127.0.0.1:8765');
  assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight),false);
+ await phone.evaluate(()=>{const s=JSON.parse(localStorage.getItem('little-pop.v1'));s.gold=[];s.diamond=[];s.explosive=[];localStorage.setItem('little-pop.v1',JSON.stringify(s))});await phone.reload();
  const box=await phone.locator('#board').boundingBox();
  const s=Math.min(1.65,(box.width-18)/324,(box.height-18)/324);
- const phoneReward=await phone.evaluate(()=>JSON.parse(localStorage.getItem('little-pop.v1')).gold.includes(0)?10:1);
+ const phoneReward=1;
  await phone.touchscreen.tap(box.x+box.width/2-135*s,box.y+box.height/2-135*s);
  assert.equal(await phone.locator('#money').innerText(),String(phoneReward));
  await phone.screenshot({path:process.env.MOBILE_SCREENSHOT||'mobile.png'});

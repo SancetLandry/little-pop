@@ -17,17 +17,49 @@ LittlePop.catalog = (() => {
     {id:'cosmic',name:'Onde cosmique',price:1000,description:'Une onde violette et des étoiles.'},
     {id:'lightning',name:'Éclair',price:1500,description:'Des minuscules éclairs dorés.'}
   ];
+  const sounds=[
+    {id:'classic',name:'Pop classique',price:0,description:'Un plop doux et rond.'},
+    {id:'soap',name:'Bulle de savon',price:150,description:'Un éclat léger et aérien.'},
+    {id:'paper',name:'Papier bulle',price:300,description:'Un petit claquement sec.'},
+    {id:'silicone',name:'Silicone',price:450,description:'Un pop mat et tactile.'},
+    {id:'jelly',name:'Gelée',price:650,description:'Un ploc moelleux et rebondi.'},
+    {id:'cork',name:'Bouchon',price:900,description:'Un plop boisé et doux.'}
+  ];
+  const diamondColors=['#32658f','#62cfe5','#a6f1f8','#f4ffff'];
+  const explosiveColors=['#a74342','#ec775c','#ffab79','#fff0ad'];
   const goldColors=['#a16a1f','#efb830','#ffdc65','#fff8d7'];
-  const goldChance=.01, goldReward=10;
-  const items=type=>type==='skin'?skins:type==='effect'?effects:[];
+  const goldChance=.01, goldReward=10, diamondChance=.0015, diamondReward=50, explosiveChance=.006;
+  const items=type=>type==='skin'?skins:type==='effect'?effects:type==='sound'?sounds:[];
   const get=(type,id)=>items(type).find(i=>i.id===id);
-  function freshGold(n,excluded=[]){
-    const out=[];
-    for(let i=0;i<n;i++)if(!excluded.includes(i)&&Math.random()<goldChance)out.push(i);
-    return out;
+  function freshSpecials(n,excluded=[],previousGold=null){
+    const gold=previousGold===null?[]:[...previousGold],diamond=[],explosive=[];
+    const excludedSet=new Set([...excluded,...gold]);
+    for(let i=0;i<n;i++){
+      if(excludedSet.has(i))continue;
+      const r=Math.random();
+      if(previousGold===null&&r<goldChance)gold.push(i);
+      else if(r<(previousGold===null?goldChance:0)+diamondChance)diamond.push(i);
+      else if(r<(previousGold===null?goldChance:0)+diamondChance+explosiveChance)explosive.push(i);
+    }
+    return {gold,diamond,explosive};
   }
-  function owned(state,type){return type==='skin'?state.ownedSkins:state.ownedEffects}
-  function equipped(state,type){return type==='skin'?state.skin:state.effect}
+  function owned(state,type){return type==='skin'?state.ownedSkins:type==='effect'?state.ownedEffects:state.ownedSounds}
+  function equipped(state,type){return type==='skin'?state.skin:type==='effect'?state.effect:state.sound}
+  // Chaîne déterministe : voisins directs et diagonaux, sans double récompense.
+  function chain(cells,popped,explosives,i,step=54){
+    if(i<0||i>=cells.length||popped.has(i))return [];
+    const result=[],queue=[i],seen=new Set(popped);seen.add(i);
+    for(let k=0;k<queue.length;k++){
+      const index=queue[k];result.push(index);
+      if(!explosives.has(index))continue;
+      const p=cells[index];
+      for(let j=0;j<cells.length;j++){
+        if(seen.has(j))continue;const q=cells[j];
+        if(Math.abs(q.x-p.x)<=step+.001&&Math.abs(q.y-p.y)<=step+.001){seen.add(j);queue.push(j)}
+      }
+    }
+    return result;
+  }
   function buyOrEquip(state,type,id){
     const item=get(type,id);
     if(!item)return {ok:false,reason:'Objet inconnu.'};
@@ -36,8 +68,8 @@ LittlePop.catalog = (() => {
       if(state.money<item.price)return {ok:false,reason:'Pas assez de pièces.'};
       state.money-=item.price;collection.push(id);
     }
-    if(type==='skin')state.skin=id;else state.effect=id;
+    if(type==='skin')state.skin=id;else if(type==='effect')state.effect=id;else state.sound=id;
     return {ok:true};
   }
-  return {skins,effects,goldColors,goldChance,goldReward,get,items,freshGold,owned,equipped,buyOrEquip};
+  return {skins,effects,sounds,goldColors,diamondColors,explosiveColors,goldChance,goldReward,diamondChance,diamondReward,explosiveChance,get,items,freshSpecials,chain,owned,equipped,buyOrEquip};
 })();

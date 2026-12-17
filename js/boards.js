@@ -12,6 +12,25 @@ LittlePop.boards = (() => {
     {name:'La croix',rows:['0011100','0011100','1111111','1111111','1111111','0011100','0011100']},
     {name:'La lune',rows:['0011100','0111000','1110000','1110000','1111000','0111110','0011100']}
   ];
+  // Les huit premiers indices restent identiques pour les anciennes sauvegardes.
+  function mask(name,cols,rows,fn){
+    return {name,rows:Array.from({length:rows},(_,y)=>Array.from({length:cols},(_,x)=>fn(x,y,cols,rows)?'1':'0').join(''))};
+  }
+  const rectangle=(name,c,r)=>mask(name,c,r,()=>true);
+  layouts.push(
+    rectangle('Le mini carré',4,4),
+    rectangle('La grande bande',12,4),
+    mask('Le donut',9,9,(x,y)=>{const d=Math.hypot(x-4,y-4);return d<=4.4&&d>=2.1}),
+    {name:'La spirale',rows:['1111111','0000001','1111101','1000101','1011101','1000001','1111111']},
+    {name:'L’étoile',rows:['0001000','0001000','1111111','0111110','0011100','0110110','0100010']},
+    mask('Le damier',9,9,(x,y)=>(x+y)%2===0),
+    mask('La vague',13,9,(x,y)=>Math.abs(y-(4+2.6*Math.sin(x*.67)))<1.6),
+    mask('La rosace',11,11,(x,y)=>Math.hypot(x-5,y-5)<=2.1||[[5,2],[8,5],[5,8],[2,5]].some(([a,b])=>Math.hypot(x-a,y-b)<2.7)),
+    mask('Le grand cœur',13,12,(x,y)=>{const a=(x-6)/6,b=(5-y)/5;return (a*a+b*b-1)**3-a*a*b*b*b<=0}),
+    rectangle('Le rectangle XL',12,8),
+    mask('Le grand diamant',15,15,(x,y)=>Math.abs(x-7)+Math.abs(y-7)<=7),
+    rectangle('La planche géante',20,15)
+  );
   const palettes = [
     ['#24899d','#36b9ce','#65d7df','#e1fff2'],
     ['#ad526d','#df7994','#f2a5b6','#fff0e7'],

@@ -20,7 +20,7 @@ function makeGame(){
    requestAnimationFrame:f=>(frame=f,1),cancelAnimationFrame(){},setTimeout:(f,ms)=>(timers.push({f,ms}),timers.length),clearTimeout:()=>{},
    ResizeObserver:class{observe(){}},addEventListener(){}};
  context.window=context;vm.createContext(context);
- for(const file of ['boards','catalog','save','sprites','effects','shop','game'])
+ for(const file of ['boards','catalog','save','sprites','effects','audio','shop','game'])
    vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',file+'.js'),'utf8'),context,{filename:file+'.js'});
  function advance(ms){now+=ms;const f=frame;frame=null;if(f)f(now);}
  advance(1);
@@ -35,31 +35,33 @@ function makeGame(){
  return {state,advance,el,emit,click,context};
 }
 let g=makeGame();
-const firstReward=g.state().gold.includes(0)?10:1;g.click(0);assert.equal(g.state().money,firstReward);g.click(0);assert.equal(g.state().money,firstReward);
+const initial=g.state();initial.gold=[];initial.diamond=[];initial.explosive=[];storage.set('little-pop.v1',JSON.stringify(initial));g=makeGame();
+const firstReward=1;g.click(0);assert.equal(g.state().money,firstReward);g.click(0);assert.equal(g.state().money,firstReward);
 g=makeGame();assert.deepEqual(g.state().popped,[0]);assert.equal(g.state().money,firstReward);
 g.el('plus').onclick();assert.equal(g.state().zoom,1.25);
 g.emit('pointerdown',{button:2,buttons:2});g.emit('pointermove',{clientX:750,clientY:430,buttons:2});g.emit('pointerup',{button:2,buttons:0});
 assert.equal(g.state().money,firstReward);g.emit('wheel',{deltaY:-100,deltaMode:0});assert.ok(g.state().zoom>1.25);g.el('fit').onclick();assert.equal(g.state().zoom,1);
 const seen=new Set();let last=-1,previousPalette=-1;
-for(let round=1;round<=17;round++){
+const totalLayouts=g.context.LittlePop.boards.layouts.length;
+for(let round=1;round<=totalLayouts+1;round++){
  const before=g.state();assert.equal(before.round,round);assert.notEqual(before.layout,last);assert.notEqual(before.palette,previousPalette);
  last=before.layout;previousPalette=before.palette;
- if(round<=8){assert.ok(!seen.has(last));seen.add(last)}
+ if(round<=totalLayouts){assert.ok(!seen.has(last));seen.add(last)}
  const n=g.context.LittlePop.boards.cellsFor(before.layout).length;
  for(let i=0;i<n;i++)if(!before.popped.includes(i))g.click(i);
- assert.equal(g.state().money,before.money+n-before.popped.length+9*before.gold.filter(i=>!before.popped.includes(i)).length);
+ assert.equal(g.state().money,before.money+n-before.popped.length+9*before.gold.filter(i=>!before.popped.includes(i)).length+49*before.diamond.filter(i=>!before.popped.includes(i)).length);
  assert.equal(g.state().popped.length,n);g.advance(181);assert.equal(g.state().round,round+1);
 }
-assert.equal(seen.size,8);
+assert.equal(seen.size,totalLayouts);
 g.el('life').checked=false;g.el('life').onchange();assert.equal(g.state().life,false);
 g.el('shake').checked=false;g.el('shake').onchange();assert.equal(g.state().shake,false);
 g=makeGame();assert.equal(g.el('life').checked,false);assert.equal(g.el('shake').checked,false);
-console.log('OK : 17 transitions, 8 formes distinctes par cycle initial, palettes, gains, sauvegarde, zoom et contrôle droit.');
+console.log('OK : cycle complet et +1 transition, 20 formes distinctes, palettes, gains, sauvegarde, zoom et contrôle droit.');
 
 // Migration V0.2 : mêmes données, objets gratuits et gold uniquement sur bulles intactes.
 const old={version:1,money:1250,round:4,layout:0,palette:0,bag:[1,2],popped:[0,1],shake:true,life:true,zoom:1};
 storage.set('little-pop.v1',JSON.stringify(old));g=makeGame();
-assert.equal(g.state().version,2);assert.equal(g.state().money,1250);
+assert.equal(g.state().version,3);assert.equal(g.state().money,1250);
 assert.deepEqual(g.state().popped,[0,1]);assert.equal(g.state().round,4);
 assert.ok(!g.state().gold.includes(0)&&!g.state().gold.includes(1));
 // Tests de l'économie sur la véritable fonction du catalogue.
@@ -69,7 +71,7 @@ assert.equal(cat.buyOrEquip(s,'skin','strawberry').ok,true);assert.equal(s.money
 assert.equal(cat.buyOrEquip(s,'effect','lightning').ok,false);assert.equal(s.money,1100);
 assert.equal(cat.buyOrEquip(s,'effect','confetti').ok,true);assert.equal(s.money,350);
 assert.equal(cat.buyOrEquip(s,'skin','classic').ok,true);assert.equal(s.money,350);
-s.gold=[2];storage.set('little-pop.v1',JSON.stringify(s));g=makeGame();
+s.gold=[2];s.diamond=[];s.explosive=[];storage.set('little-pop.v1',JSON.stringify(s));g=makeGame();
 assert.equal(g.state().effect,'confetti');assert.deepEqual(g.state().ownedEffects,['classic','confetti']);
 g.click(2);assert.equal(g.state().money,360);g.click(2);assert.equal(g.state().money,360);
 g=makeGame();assert.deepEqual(g.state().gold,[2]);g.click(2);assert.equal(g.state().money,360);
@@ -79,9 +81,9 @@ g=makeGame();assert.equal(g.state().zen,true);g.el('zen-exit').onclick();assert.
 const empty=g.state();empty.money=0;storage.set('little-pop.v1',JSON.stringify(empty));g=makeGame();assert.equal(g.state().money,0);
 // Générateur de rareté déterministe pour vérifier le seuil de 1 % et les exclusions.
 vm.runInContext('Math.random=()=>0.009',g.context);
-assert.deepEqual(Array.from(g.context.LittlePop.catalog.freshGold(4,[1,3])),[0,2]);
+assert.deepEqual(Array.from(g.context.LittlePop.catalog.freshSpecials(4,[1,3]).gold),[0,2]);
 vm.runInContext('Math.random=()=>0.01',g.context);
-assert.deepEqual(Array.from(g.context.LittlePop.catalog.freshGold(4)),[]);
+assert.deepEqual(Array.from(g.context.LittlePop.catalog.freshSpecials(4).gold),[]);
 console.log('OK : migration V1, achats et équipement, pas de double débit, solde nul, gold +10, rareté 1 %, persistance et Zen.');
 
 // Tester les contrôles de boutique et les prévisualisations sans débit.
@@ -104,3 +106,63 @@ g.el('settings-open').onclick();g.el('zen').onclick();
 assert.equal(g.state().zen,true);assert.equal(g.el('settings-dialog').open,false);
 g.el('zen-exit').onclick();assert.equal(g.state().zen,false);
 console.log('OK : roue crantée, ouverture/fermeture du panneau et mode Zen depuis les options.');
+
+// V2 intacte, puis réaction en chaîne avec deux explosives, or et diamant.
+const legacy={...g.state(),version:2,layout:0,palette:0,round:7,money:501,popped:[35],gold:[0],ownedSkins:['classic','strawberry'],skin:'strawberry'};
+storage.set('little-pop.v1',JSON.stringify(legacy));g=makeGame();
+assert.equal(g.state().money,501);assert.equal(g.state().skin,'strawberry');assert.deepEqual(g.state().popped,[35]);assert.deepEqual(g.state().gold,[0]);
+const chain=g.state();chain.popped=[];chain.gold=[0];chain.diamond=[14];chain.explosive=[7,8];chain.money=0;chain.zoom=1;
+storage.set('little-pop.v1',JSON.stringify(chain));g=makeGame();
+g.click(7);assert.equal(g.state().popped.length,12);assert.equal(g.state().money,70);
+g.click(8);g.click(0);assert.equal(g.state().money,70);
+g=makeGame();g.click(14);assert.equal(g.state().money,70);
+assert.deepEqual(g.state().explosive,[7,8]);
+const cfg=g.context.LittlePop.catalog;
+for(const [r,type] of [[.009,'gold'],[.0101,'diamond'],[.012,'explosive']]){
+ vm.runInContext('Math.random=()=>'+r,g.context);const special=cfg.freshSpecials(4,[1]);
+ assert.deepEqual(Array.from(special[type]),[0,2,3]);
+ assert.equal(special.gold.length+special.diamond.length+special.explosive.length,3);
+}
+// Toutes les formes ont la bonne taille, aucun doublon de coordonnées.
+const boards=g.context.LittlePop.boards;
+const sizes=boards.layouts.map((l,i)=>{assert.ok(l.rows.every(r=>r.length===l.rows[0].length));const cells=boards.cellsFor(i);assert.equal(new Set(cells.map(p=>p.x+','+p.y)).size,cells.length);return cells.length});
+assert.equal(Math.max(...sizes),300);assert.ok(Math.min(...sizes)>=15);
+console.log('OK : migration V2, réaction en chaîne, 70 pièces uniques, trois raretés exclusives et planches jusqu’à 300.');
+// Vérification des signaux sonores : 6 packs x 4 variations, normalisation et fin sans clic.
+const audio=g.context.LittlePop.audio,signatures=new Set();
+for(const pack of cfg.sounds){
+ for(let variant=0;variant<4;variant++){
+  const a=audio.samples(pack.id,variant,44100);
+  assert.ok(a.length>2000&&a.length<8000);
+  assert.equal(a[0],0);assert.equal(a[a.length-1],0);
+  assert.ok(a.every(Number.isFinite));
+  assert.ok(Math.max(...a.map(Math.abs))<=.641);
+  const energy=Math.sqrt(a.reduce((sum,v)=>sum+v*v,0)/a.length);assert.ok(energy>.015&&energy<.45);
+  signatures.add(Array.from(a.slice(10,25)).join(','));
+ }
+}
+assert.equal(signatures.size,24);
+// Achat et équipement du son depuis son onglet.
+const u=g.state();u.money=150;storage.set('little-pop.v1',JSON.stringify(u));g=makeGame();
+g.el('shop-open').onclick();g.el('tab-sound').onclick();cards=g.el('shop-items').children;assert.equal(cards.length,6);
+cards[1].children[0].onclick();assert.equal(g.state().money,150);
+cards[1].children[4].onclick();assert.equal(g.state().money,0);assert.equal(g.state().sound,'soap');
+g.el('shop-close').onclick();
+g.el('sound-enabled').checked=false;g.el('sound-enabled').onchange();assert.equal(g.state().muted,true);
+g.el('volume').value='35';g.el('volume').oninput();assert.equal(g.state().volume,.35);
+g=makeGame();assert.equal(g.state().sound,'soap');assert.equal(g.state().volume,.35);assert.equal(g.state().muted,true);
+console.log('OK : 24 signaux distincts sans écrêtage, onglet sons, achat, équipement, volume et mute persistants.');
+let starts=0,resumes=0;
+class AudioMock{
+ constructor(){this.sampleRate=44100;this.state='suspended';this.currentTime=1;this.destination={}}
+ createGain(){return {gain:{value:1},connect(){},disconnect(){}}}
+ createDynamicsCompressor(){return {threshold:{},knee:{},ratio:{},attack:{},release:{},connect(){}}}
+ createBuffer(c,n){const data=new Float32Array(n);return {getChannelData:()=>data}}
+ createBufferSource(){return {playbackRate:{},connect(){},disconnect(){},start(){starts++},stop(){this.onended?.()}}}
+ resume(){this.state='running';resumes++;return Promise.resolve()}
+}
+g.context.AudioContext=AudioMock;
+g.context.LittlePop.audio.play('classic',{volume:.65,count:20});assert.equal(starts,4);assert.equal(resumes,1);
+g.context.LittlePop.audio.play('classic',{muted:true});assert.equal(starts,4);
+g.context.LittlePop.audio.play('paper',{volume:.4});assert.equal(starts,5);
+console.log('OK : déclenchement audio, limitation des voix en chaîne et mute.');

@@ -149,3 +149,16 @@ input[role=switch]:checked::after{transform:translateX(20px)}
 @media(max-width:340px){.wordmark{font-size:28px}.top-actions{gap:4px}.wallet{font-size:15px;padding:8px}.shop-open,.gear{width:36px;height:36px;min-height:36px;min-width:36px}.shop-tabs button{font-size:11px;padding:8px}.shop-balance{font-size:16px}}
 @media(max-height:430px){.game{padding:5px 10px;gap:0}.topbar{min-height:42px}.wordmark{font-size:29px}.board-header{padding:1px 0}.board-name{font-size:17px}.toolbar{min-height:40px}.zoom button{min-height:35px;padding:5px 10px}footer{padding:0;font-size:10px}.settings-dialog{inset:48px 10px auto auto;max-height:calc(100dvh - 60px)}}
 @media(prefers-reduced-motion:reduce){button,input[role=switch]::after{transition:none}}
+
+/* V0.4 — réglages audio et onglet de packs sonores. */
+.volume-row{align-items:center}
+.volume-row input[type=range]{width:clamp(95px,36%,150px);accent-color:var(--teal);cursor:pointer}
+.sound-description{font-size:11px;line-height:1.3;color:var(--muted);text-align:center;min-height:26px}
+.shop-tabs{flex-wrap:wrap}
+@media(max-width:600px){
+  .shop-tabs{gap:4px;flex-wrap:wrap}
+  .shop-tabs button{font-size:12px;padding:8px 11px;min-height:36px}
+  .shop-balance{font-size:16px;flex:none}
+  .settings-dialog{max-height:calc(100dvh - 82px)}
+}
+@media(max-width:340px){.shop-tabs button{font-size:11px;padding:7px 8px}.shop-balance{font-size:14px}}

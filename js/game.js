@@ -3,18 +3,19 @@
 (() => {
   const $=id=>document.getElementById(id);
   const c=$('board'),ctx=c.getContext('2d');
-  const {boards,save,sprites,catalog,effects:fx}=LittlePop;
+  const {boards,save,sprites,catalog,audio,effects:fx}=LittlePop;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state=save.load(reduced);
   const popped=new Set(state.popped);
-  let gold=new Set(state.gold);
+  let gold=new Set(state.gold),diamond=new Set(state.diamond),explosive=new Set(state.explosive);
   let cells=boards.cellsFor(state.layout),w=1,h=1,z=state.zoom,x=0,y=0;
   let down=null,drag=false,complete=null,born=null,raf=0,shakeAt=-1000,effects=[],idles=new Map(),idleTimer=0;
   let keyboardIndex=-1;
   $('shake').checked=state.shake;
   $('life').checked=state.life;
+  $('sound-enabled').checked=!state.muted;$('volume').value=Math.round(state.volume*100);
   function persist(){
-    state.popped=[...popped];state.gold=[...gold];state.zoom=z;
+    state.popped=[...popped];state.gold=[...gold];state.diamond=[...diamond];state.explosive=[...explosive];state.zoom=z;
     $('save-status').textContent=save.write(state)?'':'Sauvegarde locale indisponible sur ce navigateur.';
   }
   function updateHUD(){
@@ -29,7 +30,7 @@
     if(!state.bag.length)state.bag=boards.shuffledBag(state.layout);
     state.layout=state.bag.shift();state.palette=boards.nextPalette(state.palette);
     state.round++;popped.clear();complete=null;born=now;idles.clear();
-    cells=boards.cellsFor(state.layout);gold=new Set(catalog.freshGold(cells.length));x=0;y=0;keyboardIndex=-1;
+    cells=boards.cellsFor(state.layout);const specials=catalog.freshSpecials(cells.length);gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
     // Le zoom est conservé; la caméra se recentre sur la nouvelle forme.
     if(down){down.x=0;down.y=0;down.a=down.lastA;down.b=down.lastB;}
     persist();updateHUD();
@@ -77,11 +78,11 @@
       }else{
         if(appearing)ctx.globalAlpha=Math.max(0,Math.min(1,(now-born)/fx.config.appear));
         if(idles.has(i))fx.idleTransform(ctx,now,idles.get(i));
-        ctx.drawImage(gold.has(i)?sprites.gold:sprites.get(state.skin,state.palette),-26.25,-26.25,52.5,52.5);
-        if(gold.has(i)&&!reduced){
+        ctx.drawImage(gold.has(i)?sprites.gold:diamond.has(i)?sprites.diamond:explosive.has(i)?sprites.explosive:sprites.get(state.skin,state.palette),-26.25,-26.25,52.5,52.5);
+        if((gold.has(i)||diamond.has(i)||explosive.has(i))&&!reduced){
           shimmer=true;
           const sparkle=.5+.5*Math.sin(now/280+i*1.9);
-          ctx.globalAlpha=.5+.5*sparkle;ctx.fillStyle='#ffed9b';
+          ctx.globalAlpha=.5+.5*sparkle;ctx.fillStyle=diamond.has(i)?'#f4ffff':explosive.has(i)?'#fff0ad':'#ffed9b';
           fx.star(ctx,17,-16,3.8+1.2*sparkle);
           ctx.globalAlpha=1;
         }
@@ -115,11 +116,22 @@
   }
   function pop(i){
     if(i<0||popped.has(i)||complete!==null)return;
-    const now=performance.now();popped.add(i);idles.delete(i);shakeAt=now;
-    const golden=gold.has(i),reward=golden?catalog.goldReward:1;
-    const colors=catalog.get('skin',state.skin).colors||boards.palettes[state.palette];
-    effects.push({...cells[i],time:now,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,golden,reward});
-    state.money+=reward;if(popped.size===cells.length)complete=now;
+    const now=performance.now(),chain=catalog.chain(cells,popped,explosive,i,boards.step);
+    if(!chain.length)return;
+    shakeAt=now;
+    let soundSpecial='normal';
+    const normalColors=catalog.get('skin',state.skin).colors||boards.palettes[state.palette];
+    for(const index of chain){
+      popped.add(index);idles.delete(index);
+      const special=gold.has(index)?'gold':diamond.has(index)?'diamond':explosive.has(index)?'explosive':'normal';
+      if(index===i)soundSpecial=special;
+      const reward=special==='gold'?catalog.goldReward:special==='diamond'?catalog.diamondReward:1;
+      const colors=special==='gold'?catalog.goldColors:special==='diamond'?catalog.diamondColors:special==='explosive'?catalog.explosiveColors:normalColors;
+      effects.push({...cells[index],time:now,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
+      state.money+=reward;
+    }
+    audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial});
+    if(popped.size===cells.length)complete=now;
     persist();updateHUD();requestDraw();
   }
   function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
@@ -173,6 +185,10 @@
   $('fit').onclick=()=>{z=1;x=0;y=0;persist();updateHUD();requestDraw()};
   $('shake').onchange=()=>{state.shake=$('shake').checked;persist();requestDraw()};
   $('life').onchange=()=>{state.life=$('life').checked;if(!state.life)idles.clear();persist();requestDraw()};
+  $('sound-enabled').onchange=()=>{state.muted=!$('sound-enabled').checked;persist();if(!state.muted)audio.play(state.sound,{volume:state.volume})};
+  $('volume').oninput=()=>{state.volume=Math.max(0,Math.min(1,Number($('volume').value)/100));$('volume-value').textContent=Math.round(state.volume*100)+'%';persist()};
+  $('volume').onchange=()=>audio.play(state.sound,{volume:state.volume,muted:state.muted});
+  $('volume-value').textContent=Math.round(state.volume*100)+'%';
   function setZen(enabled){
     state.zen=enabled;$('game').classList.toggle('zen',enabled);
     $('zen').setAttribute('aria-pressed',String(enabled));persist();requestDraw();

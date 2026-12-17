@@ -24,6 +24,14 @@ LittlePop.sprites = (() => {
         ctx.fillRect(27,12,2,7);ctx.fillRect(24,15,8,2);ctx.fillRect(18,24,2,5);ctx.fillRect(16,26,6,1);
         ctx.fillRect(29,25,2,2);
       }
+      if(id==='diamond'){
+        poly(ctx,[[21,10],[31,20],[21,32],[11,20]],'#d2f9ff');
+        poly(ctx,[[21,10],[25,20],[21,32],[17,20]],'#ffffff');
+        ctx.fillStyle='#73cde6';ctx.fillRect(15,19,3,2);ctx.fillRect(25,19,3,2);
+      }
+      if(id==='explosive'){
+        poly(ctx,[[24,9],[12,23],[21,23],[17,33],[31,18],[23,18]],'#ffe696');
+      }
       if(id==='lava') {
         poly(ctx,[[9,19],[15,19],[15,23],[21,23],[21,19],[27,19],[27,23],[32,23],[32,27],[25,27],[25,29],[17,29],[17,26],[10,26]],'#ffce64');
         ctx.fillStyle='#ffed9b';ctx.fillRect(22,21,3,2);
@@ -33,7 +41,7 @@ LittlePop.sprites = (() => {
   }
   const cache=LittlePop.boards.palettes.map(p=>make(p)), empty=make(null);
   const customs=Object.fromEntries(LittlePop.catalog.skins.filter(s=>s.colors).map(s=>[s.id,make(s.colors,s.id)]));
-  const gold=make(LittlePop.catalog.goldColors);
+  const gold=make(LittlePop.catalog.goldColors),diamond=make(LittlePop.catalog.diamondColors,'diamond'),explosive=make(LittlePop.catalog.explosiveColors,'explosive');
   function get(id,palette){return customs[id]||cache[palette]}
-  return {cache,empty,customs,gold,get};
+  return {cache,empty,customs,gold,diamond,explosive,get};
 })();

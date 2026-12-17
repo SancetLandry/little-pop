@@ -1,6 +1,15 @@
-# PopIt! — v0.3.1
+# PopIt! — v0.4.0
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.4 — Sons, bulles spéciales, grandes planches
+
+- Trois bulles spéciales exclusivement : dorée (1 % par bulle, +10 pièces), explosive (0,6 %, éclate ses voisines directes et diagonales, réaction en chaîne), diamant (0,15 %, +50 pièces). Une bulle ne peut avoir qu'un type spécial. Une explosive donne 1 pièce et chaque voisine éclatée donne sa propre récompense, une seule fois.
+- 6 packs sonores : Pop classique gratuit, Bulle de savon (150 pièces), Papier bulle (300), Silicone (450), Gelée (650), Bouchon (900). 4 variations par son. Sons originaux générés via Web Audio, sans fichier externe ni abonnement. Le volume et l'interrupteur audio sont dans la roue crantée. L'audio démarre au premier geste du joueur ; aucun son automatique au chargement.
+- 20 formes et dimensions de planche, de 16 à 300 bulles, en cycle mélangé. Les 8 anciens indices restent inchangés. Les nouvelles formes entrent dans le cycle après migration : mini carré, donut, spirale, étoile, damier, vague, rosace, grand cœur, grandes grilles et grand diamant.
+- Sauvegarde V3 compatible V1/V2 : clé inchangée, pièces, objets, planche et bulles intactes conservés. Les nouveaux types de bulles rares et paramètres audio sont sauvegardés.
+
+Pour mettre à jour le site existant, glissez les fichiers racine de l'archive V0.4.0 et **le dossier js entier** (y compris `js/audio.js`) dans GitHub en un seul commit, attendez le déploiement puis actualisez avec Ctrl+F5. Ne supprimez pas les données du navigateur.
 
 ## Nouveau design de la V0.3.1
 
@@ -45,7 +54,7 @@ Ouvrez ensuite http://localhost:8000. Si Python n'est pas installé, utilisez pa
 - Clavier : Tab jusqu'au canvas, flèches pour passer entre les bulles intactes, Entrée/Espace pour pop.
 - Roue crantée : micro screen shake, bulles vivantes et mode Zen.
 
-Chaque planche terminée donne automatiquement la suivante. Les huit formes sont tirées dans un ordre aléatoire sans répétition avant la fin d'un cycle, avec six palettes aléatoires (pas deux fois la même couleur de suite). La caméra se recentre et conserve le zoom.
+Chaque planche terminée donne automatiquement la suivante. Les vingt formes sont tirées dans un ordre aléatoire sans répétition avant la fin d'un cycle, avec six palettes aléatoires (pas deux fois la même couleur de suite). La caméra se recentre et conserve le zoom.
 
 La progression (pièces, planche, bulles éclatées, ordre du cycle, paramètres et zoom) est sauvegardée dans le stockage local du navigateur. Les données ne sont pas synchronisées entre appareils et le changement d'adresse du site crée un nouveau stockage. Effacer les données du site efface la progression. Pour les fichiers ouverts directement, la persistance dépend du navigateur.
 
@@ -65,9 +74,10 @@ Attention : un dépôt public et une publication rendent le code et le jeu acces
 
 - `index.html` : structure, commandes et textes.
 - `style.css` : apparence et adaptation à la taille de l'écran.
-- `js/catalog.js` : prix, skins, effets, rareté et économie.
+- `js/catalog.js` : prix, skins, effets, sons, rareté et économie.
+- `js/audio.js` : synthèse et lecture audio avec variations.
 - `js/shop.js` : boutique, prévisualisations, achat et équipement.
-- `js/boards.js` : huit formes, six palettes et cycle mélangé.
+- `js/boards.js` : vingt formes et dimensions, six palettes et cycle mélangé.
 - `js/sprites.js` : sprites de bulles, cache pixel art.
 - `js/effects.js` : onde, particules, +1, shake et animations d'attente.
 - `js/save.js` : sauvegarde versionnée et validation.
@@ -79,7 +89,7 @@ Pour une mise à jour : modifiez les fichiers localement, testez, puis importez 
 
 ## Choix de cette version
 
-Le style et les mécaniques sont issus du dernier prototype, avec une interface remplissant la fenêtre. La taille des bulles est adaptée à la zone disponible. Les effets respectent la préférence de réduction des mouvements au démarrage (shake et animations d'attente désactivés). Le jeu contient une boutique cosmétique en pièces virtuelles, mais ni publicité, ni compte, ni chronomètre. Les sons ne sont pas encore intégrés.
+Le style et les mécaniques sont issus du dernier prototype, avec une interface remplissant la fenêtre. La taille des bulles est adaptée à la zone disponible. Les effets respectent la préférence de réduction des mouvements au démarrage (shake et animations d'attente désactivés). Le jeu contient une boutique cosmétique en pièces virtuelles et des sons originaux, mais ni publicité, ni compte, ni chronomètre.
 
 ## Tests de développement (facultatifs)
 

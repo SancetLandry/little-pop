@@ -34,15 +34,15 @@ LittlePop.effects = (() => {
     if(t>=config.reward) return;
     if(t<config.pop&&!reduced) {
       const q=t/config.pop,ease=1-(1-q)**2;
-      const kind=r.golden?'gold':(r.kind||'classic');
+      const kind=r.special&&r.special!=='normal'?r.special:r.golden?'gold':(r.kind||'classic');
       const colors=kind==='gold'||kind==='sparkles'||kind==='lightning'?['#b88622','#efb830','#fff1a1']:
-        kind==='hearts'?['#a53260','#ed668a','#ff97ad']:
+        kind==='diamond'?['#32658f','#62cfe5','#f4ffff']:kind==='explosive'?['#a74342','#ec775c','#ffe696']:kind==='hearts'?['#a53260','#ed668a','#ff97ad']:
         kind==='cosmic'?['#503681','#9272cf','#d7bbff']:
         kind==='confetti'?['#36b9ce','#ed668a','#76b96b','#f4c34e']:r.colors;
       ctx.save();ctx.translate(r.x,r.y);
-      if(['classic','cosmic','gold'].includes(kind)){
+      if(['classic','cosmic','gold','diamond','explosive'].includes(kind)){
         ctx.globalAlpha=(1-q)*.8;ctx.strokeStyle=colors[0];ctx.lineWidth=1.6*(1-q)+.35;
-        ctx.beginPath();ctx.arc(0,0,15+13*ease,0,Math.PI*2);ctx.stroke();
+        ctx.beginPath();ctx.arc(0,0,15+(kind==='explosive'?41:13)*ease,0,Math.PI*2);ctx.stroke();
         ctx.globalAlpha=(1-q)*.32;ctx.lineWidth=.9;
         ctx.beginPath();ctx.arc(0,0,11+10*ease,0,Math.PI*2);ctx.stroke();
       }
@@ -51,9 +51,9 @@ LittlePop.effects = (() => {
         const x=Math.round(Math.cos(a)*d),y=Math.round(Math.sin(a)*d);
         ctx.globalAlpha=(1-q)*.85;ctx.fillStyle=colors[j%colors.length];
         const s=(j%2?2:2.8)*(1-q*.65);
-        if(['cosmic','gold','sparkles'].includes(kind))star(ctx,x,y,s*1.5);
+        if(['cosmic','gold','sparkles','diamond'].includes(kind))star(ctx,x,y,s*1.5);
         else if(kind==='hearts')heart(ctx,x,y,s*1.25);
-        else if(kind==='lightning')bolt(ctx,x,y,s*1.8);
+        else if((kind==='lightning'||kind==='explosive'))bolt(ctx,x,y,s*1.8);
         else if(kind==='confetti'){ctx.save();ctx.translate(x,y);ctx.rotate(a+q);ctx.fillRect(-s,-s/2,s*2,s);ctx.restore()}
         else ctx.fillRect(x,y,s,s);
       }
@@ -63,7 +63,7 @@ LittlePop.effects = (() => {
     const q=t/config.reward,label='+'+(r.reward||1);
     ctx.save();ctx.globalAlpha=Math.min(1,(1-q)*2.5);
     ctx.font='bold 14px monospace';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.lineWidth=2.5;ctx.strokeStyle='#f9edce';ctx.fillStyle=r.golden?'#9d692c':'#b17b22';
+    ctx.lineWidth=2.5;ctx.strokeStyle='#f9edce';ctx.fillStyle=r.special==='diamond'?'#32658f':r.special==='explosive'?'#a74342':r.golden?'#9d692c':'#b17b22';
     const y=r.y-9-(reduced?0:14*q);
     ctx.strokeText(label,r.x,y);ctx.fillText(label,r.x,y);ctx.restore();
   }

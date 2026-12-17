@@ -4,7 +4,7 @@ LittlePop.shop=(()=>{
   function init({state,onChange,reduced}){
     const $=id=>document.getElementById(id);
     const dialog=$('shop'),items=$('shop-items'),msg=$('shop-message');
-    const {catalog,sprites,effects:fx}=LittlePop;
+    const {catalog,sprites,audio,effects:fx}=LittlePop;
     let type='skin',previewFrames=new Set();
     const format=n=>n.toLocaleString('fr-FR');
     function stopPreviews(){previewFrames.forEach(id=>cancelAnimationFrame(id));previewFrames.clear()}
@@ -13,6 +13,7 @@ LittlePop.shop=(()=>{
       const sprite=sprites.get(skin.id,state.palette);
       const colors=skin.colors||LittlePop.boards.palettes[state.palette];
       const kind=category==='effect'?item.id:state.effect;
+      const sound=category==='sound'?item.id:state.sound;
       let animation=0;
       function paint(now,start=null){
         ctx.clearRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=false;
@@ -24,18 +25,20 @@ LittlePop.shop=(()=>{
         animation=requestAnimationFrame(n=>{previewFrames.delete(animation);paint(n,start)});previewFrames.add(animation);
       }
       paint(0);
-      return ()=>{if(animation){cancelAnimationFrame(animation);previewFrames.delete(animation)}const now=performance.now();paint(now,now)};
+      return ()=>{if(animation){cancelAnimationFrame(animation);previewFrames.delete(animation)}const now=performance.now();paint(now,now);audio.play(sound,{volume:state.volume,muted:state.muted});if(state.muted||state.volume===0)msg.textContent='Active les sons et le volume dans les options pour écouter.'};
     }
     function render(){
       stopPreviews();items.replaceChildren();
       $('shop-money').textContent=format(state.money);
       $('tab-skin').setAttribute('aria-pressed',String(type==='skin'));
       $('tab-effect').setAttribute('aria-pressed',String(type==='effect'));
+      $('tab-sound').setAttribute('aria-pressed',String(type==='sound'));
+      $('shop-hint').textContent=type==='sound'?'Clique sur une bulle pour écouter gratuitement le son.':'Clique sur une bulle pour essayer son effet. Les essais sont gratuits.';
       const owned=catalog.owned(state,type),equipped=catalog.equipped(state,type);
       for(const item of catalog.items(type)){
         const card=document.createElement('article');card.className='shop-card'+(equipped===item.id?' equipped':'');
         const button=document.createElement('button');button.type='button';button.className='shop-preview';
-        button.setAttribute('aria-label','Essayer '+item.name);
+        button.setAttribute('aria-label',(type==='sound'?'Écouter ':'Essayer ')+item.name);
         const canvas=document.createElement('canvas');canvas.width=96;canvas.height=72;
         canvas.setAttribute('aria-hidden','true');button.append(canvas);
         button.onclick=preview(canvas,item,type);
@@ -51,7 +54,7 @@ LittlePop.shop=(()=>{
           if(result.ok){onChange();msg.textContent=item.name+' équipé !';render();items.querySelector('[data-item="'+item.id+'"]')?.closest('article')?.querySelector('.shop-preview')?.focus()}
           else msg.textContent=result.reason;
         };
-        card.append(button,name,price,buy);items.append(card);
+        card.append(button,name);if(type==='sound'){const detail=document.createElement('span');detail.className='sound-description';detail.textContent=item.description;card.append(detail)}card.append(price,buy);items.append(card);
       }
     }
     function select(category){type=category;msg.textContent='';render()}
@@ -60,6 +63,7 @@ LittlePop.shop=(()=>{
     $('shop-close').onclick=()=>dialog.close();
     $('tab-skin').onclick=()=>select('skin');
     $('tab-effect').onclick=()=>select('effect');
+    $('tab-sound').onclick=()=>select('sound');
     dialog.addEventListener('close',()=>{stopPreviews();$('shop-open').focus()});
     dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
     return {isOpen:()=>dialog.open};

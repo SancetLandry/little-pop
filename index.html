@@ -7,14 +7,15 @@
   <meta name="description" content="PopIt!, un petit jeu de bulles sans pression.">
   <title>PopIt!</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=031">
-  <script defer src="js/boards.js?v=031"></script>
-  <script defer src="js/catalog.js?v=031"></script>
-  <script defer src="js/save.js?v=031"></script>
-  <script defer src="js/sprites.js?v=031"></script>
-  <script defer src="js/effects.js?v=031"></script>
-  <script defer src="js/shop.js?v=031"></script>
-  <script defer src="js/game.js?v=031"></script>
+  <link rel="stylesheet" href="style.css?v=040">
+  <script defer src="js/boards.js?v=040"></script>
+  <script defer src="js/catalog.js?v=040"></script>
+  <script defer src="js/save.js?v=040"></script>
+  <script defer src="js/sprites.js?v=040"></script>
+  <script defer src="js/effects.js?v=040"></script>
+  <script defer src="js/audio.js?v=040"></script>
+  <script defer src="js/shop.js?v=040"></script>
+  <script defer src="js/game.js?v=040"></script>
 </head>
 <body>
   <main class="game" id="game">
@@ -64,6 +65,8 @@
     <div class="settings">
       <label class="setting-row"><span><strong>Screen shake</strong><small>Une légère secousse à chaque pop.</small></span><input id="shake" type="checkbox" checked role="switch"></label>
       <label class="setting-row"><span><strong>Bulles vivantes</strong><small>Des mouvements aléatoires sur la planche.</small></span><input id="life" type="checkbox" checked role="switch"></label>
+      <label class="setting-row"><span><strong>Sons de pop</strong><small>Active ou coupe les sons du jeu.</small></span><input id="sound-enabled" type="checkbox" checked role="switch"></label>
+      <label class="setting-row volume-row"><span><strong>Volume</strong><small id="volume-value">65%</small></span><input id="volume" type="range" min="0" max="100" step="5" value="65" aria-label="Volume des sons"></label>
       <button id="zen" class="zen-option" type="button" aria-pressed="false"><span><strong>Mode Zen</strong><small>Jouer sans compteur ni interface.</small></span><span aria-hidden="true">↗</span></button>
     </div>
   </dialog>
@@ -76,10 +79,11 @@
       <div class="shop-tabs" aria-label="Catégorie">
         <button type="button" id="tab-skin" aria-pressed="true">Skins</button>
         <button type="button" id="tab-effect" aria-pressed="false">Effets de pop</button>
+        <button type="button" id="tab-sound" aria-pressed="false">Sons</button>
       </div>
       <div class="shop-balance"><span class="coin-mini" aria-hidden="true">◈</span> <span id="shop-money">0</span></div>
     </div>
-    <p class="shop-hint">Clique sur une bulle pour essayer son effet. Les essais sont gratuits.</p>
+    <p class="shop-hint" id="shop-hint">Clique sur une bulle pour essayer son effet. Les essais sont gratuits.</p>
     <div id="shop-items" class="shop-items"></div>
     <div id="shop-message" class="shop-message" aria-live="polite"></div>
   </dialog>
