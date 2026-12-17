@@ -1,0 +1,168 @@
+/* Little Pop – caméra, contrôles et boucle de jeu. */
+'use strict';
+(() => {
+  const $=id=>document.getElementById(id);
+  const c=$('board'),ctx=c.getContext('2d');
+  const {boards,save,sprites,effects:fx}=LittlePop;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const state=save.load(reduced);
+  const popped=new Set(state.popped);
+  let cells=boards.cellsFor(state.layout),w=1,h=1,z=state.zoom,x=0,y=0;
+  let down=null,drag=false,complete=null,born=null,raf=0,shakeAt=-1000,effects=[],idles=new Map(),idleTimer=0;
+  let keyboardIndex=-1;
+  $('shake').checked=state.shake;
+  $('life').checked=state.life;
+  function persist(){
+    state.popped=[...popped];state.zoom=z;
+    $('save-status').textContent=save.write(state)?'':'Sauvegarde locale indisponible sur ce navigateur.';
+  }
+  function updateHUD(){
+    $('money').textContent=state.money.toLocaleString('fr-FR');
+    $('round').textContent='PLANCHE N° '+String(state.round).padStart(2,'0');
+    $('count').textContent=popped.size+' / '+cells.length;
+    $('board-name').textContent=boards.layouts[state.layout].name;
+    $('fit').textContent=Math.round(z*100)+'%';
+    $('minus').disabled=z<=.5;$('plus').disabled=z>=3;
+  }
+  function next(now){
+    if(!state.bag.length)state.bag=boards.shuffledBag(state.layout);
+    state.layout=state.bag.shift();state.palette=boards.nextPalette(state.palette);
+    state.round++;popped.clear();complete=null;born=now;idles.clear();
+    cells=boards.cellsFor(state.layout);x=0;y=0;keyboardIndex=-1;
+    // Le zoom est conservé; la caméra se recentre sur la nouvelle forme.
+    if(down){down.x=0;down.y=0;down.a=down.lastA;down.b=down.lastB;}
+    persist();updateHUD();
+  }
+  function baseScale(){
+    const layout=boards.layouts[state.layout];
+    // Ajuste la planche à l'écran, avec des bulles un peu plus grandes sur ordinateur.
+    return Math.max(.01,Math.min(1.65,(w-18)/(layout.rows[0].length*boards.step),(h-18)/(layout.rows.length*boards.step)));
+  }
+  const scale=()=>baseScale()*z;
+  function scheduleIdle(){
+    clearTimeout(idleTimer);
+    idleTimer=setTimeout(()=>{
+      if(state.life&&complete===null&&!drag&&!document.hidden){
+        const s=scale();
+        const choices=cells.map((_,i)=>i).filter(i=>!popped.has(i)&&!idles.has(i)&&Math.abs(cells[i].x*s+x)<w/2-12&&Math.abs(cells[i].y*s+y)<h/2-12);
+        const n=Math.min(choices.length,Math.max(0,fx.config.idleMax-idles.size),2+Math.floor(Math.random()*3));
+        for(let j=0;j<n;j++){
+          const i=choices.splice(Math.floor(Math.random()*choices.length),1)[0];
+          idles.set(i,{time:performance.now()+Math.random()*240,duration:700+Math.random()*550,type:Math.floor(Math.random()*4)});
+        }
+        if(n)requestDraw();
+      }
+      scheduleIdle();
+    },350+Math.random()*600);
+  }
+  function requestDraw(){if(!raf)raf=requestAnimationFrame(draw)}
+  function draw(now){
+    raf=0;
+    if(complete!==null&&now-complete>=fx.config.transition)next(now);
+    for(const [i,a] of idles){if(now-a.time>=a.duration||popped.has(i))idles.delete(i)}
+    const s=scale();
+    const shake=fx.shake(now,shakeAt,state.shake&&!drag);
+    ctx.setTransform(c.width/w,0,0,c.height/h,0,0);ctx.clearRect(0,0,w,h);
+    ctx.imageSmoothingEnabled=false;
+    const appearing=born!==null&&!reduced&&now-born<fx.config.appear;
+    ctx.save();ctx.translate(w/2+x+shake.x,h/2+y+shake.y);ctx.scale(s,s);
+    cells.forEach((cell,i)=>{
+      // Ne pas dessiner les bulles complètement hors du cadre.
+      if(Math.abs(cell.x*s+x)>w/2+40*s||Math.abs(cell.y*s+y)>h/2+40*s)return;
+      ctx.save();ctx.translate(cell.x,cell.y);
+      if(popped.has(i)){
+        ctx.globalAlpha=.25;ctx.drawImage(sprites.empty,-26.25,-26.25,52.5,52.5);
+      }else{
+        if(appearing)ctx.globalAlpha=Math.max(0,Math.min(1,(now-born)/fx.config.appear));
+        if(idles.has(i))fx.idleTransform(ctx,now,idles.get(i));
+        ctx.drawImage(sprites.cache[state.palette],-26.25,-26.25,52.5,52.5);
+      }
+      ctx.restore();
+      if(keyboardIndex===i&&document.activeElement===c&&!popped.has(i)){
+        ctx.strokeStyle='#b17b22';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);
+        ctx.strokeRect(cell.x-25,cell.y-25,50,50);ctx.setLineDash([]);
+      }
+    });
+    effects=effects.filter(r=>now-r.time<fx.config.reward);
+    effects.forEach(r=>fx.renderPop(ctx,now,r,reduced));
+    ctx.restore();
+    if(complete!==null||appearing||shake.active||idles.size||effects.length)requestDraw();
+  }
+  function resize(){
+    w=Math.max(1,c.clientWidth);h=Math.max(1,c.clientHeight);
+    const d=Math.min(3,window.devicePixelRatio||1);
+    c.width=Math.max(1,Math.round(w*d));c.height=Math.max(1,Math.round(h*d));
+    requestDraw();
+  }
+  function zoom(v,px=w/2,py=h/2){
+    const nz=Math.min(3,Math.max(.5,v)),r=nz/z;
+    x=px-w/2-(px-w/2-x)*r;y=py-h/2-(py-h/2-y)*r;z=nz;
+    persist();updateHUD();requestDraw();
+  }
+  function pos(e){const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+  function hit(a,b){
+    const gx=(a-w/2-x)/scale(),gy=(b-h/2-y)/scale();
+    return cells.findIndex(cell=>Math.hypot(gx-cell.x,gy-cell.y)<25);
+  }
+  function pop(i){
+    if(i<0||popped.has(i)||complete!==null)return;
+    const now=performance.now();popped.add(i);idles.delete(i);shakeAt=now;
+    effects.push({...cells[i],time:now,angle:Math.random()*Math.PI*2,colors:boards.palettes[state.palette].slice(0,3)});
+    state.money++;if(popped.size===cells.length)complete=now;
+    persist();updateHUD();requestDraw();
+  }
+  function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
+  c.addEventListener('pointerdown',e=>{
+    const [a,b]=pos(e);
+    keyboardIndex=-1;
+    if(e.button===2||e.pointerType==='touch'){
+      if(down)return;
+      e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
+      drag=e.button===2;c.setPointerCapture(e.pointerId);if(drag)c.style.cursor='grabbing';
+    }else if(e.button===0&&!drag){e.preventDefault();pop(hit(a,b));cursor(a,b)}
+    requestDraw();
+  });
+  c.addEventListener('pointermove',e=>{
+    const [a,b]=pos(e);
+    if(down&&down.id===e.pointerId){
+      down.lastA=a;down.lastB=b;
+      if(!down.touch&&!(e.buttons&2)){cancel();return}
+      if(down.touch&&Math.hypot(a-down.a,b-down.b)>5)drag=true;
+      if(drag){x=down.x+a-down.a;y=down.y+b-down.b;c.style.cursor='grabbing';requestDraw()}
+    }else cursor(a,b);
+  });
+  c.addEventListener('pointerup',e=>{
+    if(!down||down.id!==e.pointerId)return;
+    const [a,b]=pos(e);if(down.touch&&!drag)pop(hit(a,b));
+    cancel();cursor(a,b);requestDraw();
+  });
+  function cancel(){down=null;drag=false;c.style.cursor='default'}
+  c.addEventListener('pointercancel',cancel);c.addEventListener('lostpointercapture',cancel);
+  window.addEventListener('blur',cancel);
+  c.addEventListener('contextmenu',e=>e.preventDefault());
+  c.addEventListener('wheel',e=>{
+    e.preventDefault();
+    const [a,b]=pos(e);const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?h:1);
+    zoom(z*Math.exp(-delta*.0015),a,b);
+  },{passive:false});
+  // Une approche clavier alternative, sans changer les contrôles souris.
+  c.addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Enter',' '].includes(e.key)){
+      e.preventDefault();const remaining=cells.map((_,i)=>i).filter(i=>!popped.has(i));
+      if(!remaining.length)return;
+      const at=remaining.indexOf(keyboardIndex);
+      if(e.key==='Enter'||e.key===' '){pop(at<0?remaining[0]:keyboardIndex);keyboardIndex=-1}
+      else {const back=e.key==='ArrowLeft'||e.key==='ArrowUp';keyboardIndex=remaining[at<0?(back?remaining.length-1:0):(at+(back?-1:1)+remaining.length)%remaining.length]}
+      requestDraw();
+    }
+  });
+  c.addEventListener('blur',()=>{keyboardIndex=-1;requestDraw()});
+  $('plus').onclick=()=>zoom(z*1.25);
+  $('minus').onclick=()=>zoom(z/1.25);
+  $('fit').onclick=()=>{z=1;x=0;y=0;persist();updateHUD();requestDraw()};
+  $('shake').onchange=()=>{state.shake=$('shake').checked;persist();requestDraw()};
+  $('life').onchange=()=>{state.life=$('life').checked;if(!state.life)idles.clear();persist();requestDraw()};
+  new ResizeObserver(resize).observe(c);
+  if(popped.size===cells.length)next(performance.now());
+  updateHUD();persist();resize();scheduleIdle();
+})();

@@ -1,0 +1,55 @@
+// Test de développement facultatif : nécessite Node.js, Playwright et Chromium.
+// Démarrer préalablement un serveur local à la racine du jeu.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox']});
+ try{
+ const page=await browser.newPage({viewport:{width:1440,height:900}});
+ const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ await page.goto(process.env.TEST_URL||'http://127.0.0.1:8765');
+ const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('little-pop.v1')));
+ const coord=async(i)=>page.evaluate(i=>{
+   const s=JSON.parse(localStorage.getItem('little-pop.v1')), b=LittlePop.boards, c=document.getElementById('board'),r=c.getBoundingClientRect(), l=b.layouts[s.layout];
+   const p=b.cellsFor(s.layout)[i],sc=Math.min(1.65,(r.width-18)/(l.rows[0].length*54),(r.height-18)/(l.rows.length*54))*s.zoom;
+   return {x:r.left+r.width/2+p.x*sc,y:r.top+r.height/2+p.y*sc};
+ },i);
+ await page.locator('#life').uncheck();
+ await page.locator('#shake').uncheck();
+ const a=await coord(0);await page.mouse.click(a.x,a.y);
+ assert.equal((await state()).money,1); await page.mouse.click(a.x,a.y);assert.equal((await state()).money,1);
+ await page.reload();assert.equal((await state()).money,1);assert.deepEqual((await state()).popped,[0]);assert.equal(await page.locator('#life').isChecked(),false);
+ await page.locator('#plus').click();assert.equal(await page.locator('#fit').innerText(),'125%');
+ await page.mouse.move(650,450);await page.mouse.down({button:'right'});await page.mouse.move(700,500,{steps:5});await page.mouse.up({button:'right'});assert.equal((await state()).money,1);
+ await page.mouse.wheel(0,-100);assert.ok((await state()).zoom>1.25);
+ await page.locator('#fit').click();assert.equal((await state()).zoom,1);
+ // Cycle complet, puis le début du suivant; aucun doublon de forme avant la fin d'un cycle.
+ const seen=new Set();let last=-1,previousPalette=-1;
+ for(let r=1;r<=9;r++){
+  const before=await state();
+  assert.equal(before.round,r);
+  assert.notEqual(before.layout,last);
+  assert.notEqual(before.palette,previousPalette);
+  last=before.layout;previousPalette=before.palette;
+  if(r<=8){assert.ok(!seen.has(last));seen.add(last)}
+  const n=await page.evaluate(i=>LittlePop.boards.cellsFor(i).length,before.layout);
+  for(let i=0;i<n;i++){if(before.popped.includes(i))continue;const p=await coord(i);await page.mouse.click(p.x,p.y)}
+  await page.waitForFunction(r=>JSON.parse(localStorage.getItem('little-pop.v1')).round===r+1,r);
+  assert.equal((await state()).money,before.money+n-before.popped.length);
+ }
+ assert.equal(seen.size,8);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight),false);
+ assert.deepEqual(errors,[]);
+ await page.evaluate(()=>localStorage.clear());await page.reload();
+ await page.screenshot({path:process.env.SCREENSHOT||'desktop.png'});
+ const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
+ await phone.goto(process.env.TEST_URL||'http://127.0.0.1:8765');
+ assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight),false);
+ const box=await phone.locator('#board').boundingBox();
+ const s=Math.min(1.65,(box.width-18)/324,(box.height-18)/324);
+ await phone.touchscreen.tap(box.x+box.width/2-135*s,box.y+box.height/2-135*s);
+ assert.equal(await phone.locator('#money').innerText(),'1');
+ await phone.screenshot({path:process.env.MOBILE_SCREENSHOT||'mobile.png'});
+ console.log('OK : 9 transitions, 8 formes uniques, palettes distinctes, compteur, sauvegarde, zoom, déplacement, tactile, aucun débordement ni erreur JS.');
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
