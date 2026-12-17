@@ -187,11 +187,14 @@ function coord(i){
  const sc=Math.min(1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
  return {clientX:650+p.x*sc,clientY:330+p.y*sc};
 }
-g.click(1);g.emit('pointermove',coord(2));assert.equal(ts().xp,101);
-g.advance(334);g.emit('pointermove',coord(2));assert.equal(ts().xp,102);
-g.emit('pointerup',{buttons:0});g.advance(500);g.emit('pointermove',coord(3));assert.equal(ts().xp,102);
-g=makeGame();assert.equal(ts().xp,102);assert.equal(g.state().money,3);
-g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().xp,102);
+g.click(1);g.emit('pointermove',coord(2));assert.equal(ts().xp,102);
+g.emit('pointermove',coord(3));assert.equal(ts().xp,102);
+g.advance(200);assert.equal(ts().xp,102);
+g.advance(134);assert.equal(ts().xp,103);
+g.emit('pointermove',coord(4));assert.equal(ts().xp,103);
+g.emit('pointerup',{buttons:0});g.advance(500);g.emit('pointermove',coord(4));assert.equal(ts().xp,103);
+g=makeGame();assert.equal(ts().xp,103);assert.equal(g.state().money,4);
+g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().xp,103);
 rich={version:1,xp:10000,unlocked:[],disabled:[],bonusCarry:0};
 assert.equal(t.unlock(rich,'slide2'),false);
 for(const n of t.nodes)assert.equal(t.unlock(rich,n.id),true);
@@ -208,3 +211,21 @@ vm.runInContext('Math.random=()=>0.0105',g.context);
 assert.equal(g.context.LittlePop.catalog.freshSpecials(2,[],null,{goldChance:.011}).gold.length,2);
 assert.equal(g.context.LittlePop.catalog.freshSpecials(2).gold.length,0);
 console.log('OK : XP unique, seuils, UI talents, pop glissé limité, double pop, dépendances, bonus, redistribution et sauvegarde V3 indépendante.');
+
+// Correctif V0.5.1 : un seul événement souris peut traverser plusieurs bulles.
+const sweep=g.state();
+Object.assign(sweep,{layout:0,popped:[],money:0,gold:[],diamond:[],explosive:[],zoom:1});
+storage.set('little-pop.v1',JSON.stringify(sweep));
+storage.set(t.key,JSON.stringify({version:1,xp:100,unlocked:['slide1'],disabled:[],bonusCarry:0}));
+g=makeGame();
+g.click(0);
+g.emit('pointermove',coord(3)); // saute les coordonnées intermédiaires
+assert.deepEqual(g.state().popped,[0,1]);
+g.advance(334);assert.deepEqual(g.state().popped,[0,1,2]);
+g.advance(334);assert.deepEqual(g.state().popped,[0,1,2,3]);
+g.emit('pointermove',coord(4));g.emit('pointerup',{buttons:0});
+g.advance(1000);assert.deepEqual(g.state().popped,[0,1,2,3]);
+g.emit('pointerdown',{button:2,buttons:2,...coord(4)});
+g.emit('pointermove',{buttons:2,...coord(5)});g.emit('pointerup',{button:2,buttons:0,...coord(5)});
+assert.equal(g.state().money,4);
+console.log('OK : glissement rapide détecté, débit limité, arrêt au relâchement, déplacement droit sans pop.');

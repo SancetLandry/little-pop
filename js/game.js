@@ -67,6 +67,7 @@
   function draw(now){
     raf=0;
     if(complete!==null&&now-complete>=fx.config.transition)next(now);
+    drainSlide(now);
     for(const [i,a] of idles){if(now-a.time>=a.duration||popped.has(i))idles.delete(i)}
     const s=scale();
     const shake=fx.shake(now,shakeAt,state.shake&&!drag);
@@ -102,7 +103,7 @@
     effects=effects.filter(r=>now-r.time<fx.config.reward);
     effects.forEach(r=>fx.renderPop(ctx,now,r,reduced,state.zen));
     ctx.restore();
-    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer)requestDraw();
+    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||held?.pending.length)requestDraw();
   }
   function resize(){
     w=Math.max(1,c.clientWidth);h=Math.max(1,c.clientHeight);
@@ -147,6 +148,36 @@
     if(popped.size===cells.length)complete=now;
     persist();updateHUD();requestDraw();
   }
+  // Détecte aussi les bulles traversées entre deux événements souris.
+  function slideTo(a,b){
+    if(!held||complete!==null)return;
+    const rate=talents.bonuses(talentState).slide;
+    if(!rate){held=null;return}
+    const s=scale(),ax=held.a,ay=held.b,dx=a-ax,dy=b-ay;
+    held.a=a;held.b=b;
+    if(dx*dx+dy*dy<.01)return;
+    const hits=[];
+    for(let i=0;i<cells.length;i++){
+      if(popped.has(i)||held.pending.includes(i))continue;
+      const cx=w/2+x+cells[i].x*s,cy=h/2+y+cells[i].y*s;
+      const t=Math.max(0,Math.min(1,((cx-ax)*dx+(cy-ay)*dy)/(dx*dx+dy*dy)));
+      if(Math.hypot(ax+t*dx-cx,ay+t*dy-cy)<25*s)hits.push({i,t});
+    }
+    hits.sort((a,b)=>a.t-b.t);
+    // File courte : aucun pop automatique sur des bulles non traversées.
+    for(const {i} of hits)if(held.pending.length<rate)held.pending.push(i);
+    drainSlide(performance.now());
+    if(held?.pending.length)requestDraw();
+  }
+  function drainSlide(now){
+    if(!held||complete!==null||drag)return;
+    const rate=talents.bonuses(talentState).slide;
+    if(!rate){held=null;return}
+    while(held.pending.length&&popped.has(held.pending[0]))held.pending.shift();
+    if(held.pending.length&&now-held.last>=1000/rate){
+      const i=held.pending.shift();held.last=now;pop(i);
+    }
+  }
   function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
   c.addEventListener('pointerdown',e=>{
     const [a,b]=pos(e);
@@ -156,7 +187,7 @@
       held=null;e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
       drag=e.button===2;c.setPointerCapture(e.pointerId);if(drag)c.style.cursor='grabbing';
     }else if(e.button===0&&!drag){e.preventDefault();pop(hit(a,b));cursor(a,b);
-      if(talents.bonuses(talentState).slide){held={id:e.pointerId,last:performance.now()};c.setPointerCapture(e.pointerId)}
+      if(talents.bonuses(talentState).slide){held={id:e.pointerId,a,b,last:-Infinity,pending:[]};c.setPointerCapture(e.pointerId)}
     }
     requestDraw();
   });
@@ -169,13 +200,8 @@
       if(drag){x=down.x+a-down.a;y=down.y+b-down.b;c.style.cursor='grabbing';requestDraw()}
     }else{
       if(held&&held.id===e.pointerId){
-        if(!(e.buttons&1))held=null;
-        else{
-          const rate=talents.bonuses(talentState).slide,i=hit(a,b);
-          if(rate&&i>=0&&!popped.has(i)&&complete===null&&performance.now()-held.last>=1000/rate){
-            held.last=performance.now();pop(i);
-          }
-        }
+        if(!(e.buttons&1)||(e.buttons&2))held=null;
+        else slideTo(a,b);
       }
       cursor(a,b);
     }
@@ -189,6 +215,7 @@
   function cancel(){held=null;down=null;drag=false;c.style.cursor='default'}
   c.addEventListener('pointercancel',cancel);c.addEventListener('lostpointercapture',cancel);
   window.addEventListener('blur',cancel);
+  document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancel()});
   c.addEventListener('contextmenu',e=>e.preventDefault());
   c.addEventListener('wheel',e=>{
     e.preventDefault();

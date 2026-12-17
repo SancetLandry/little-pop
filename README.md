@@ -1,6 +1,10 @@
-# PopIt! — v0.5.0
+# PopIt! — v0.5.1
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.5.1 — Correctif du pop glissé
+
+- Le premier pop du glissement est immédiat après le clic initial. Le passage rapide entre deux bulles est détecté, et une courte file de bulles traversées est traitée au rythme du talent (3/4/5 pops par seconde), uniquement pendant le maintien du clic gauche. La file est annulée au relâchement. Aucun boost ni changement de sauvegarde.
 
 ## V0.5 — Arbre de talents
 
