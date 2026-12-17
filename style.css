@@ -218,3 +218,5 @@ input[role=switch]:checked::after{transform:translateX(20px)}
   #talent-action{padding:8px 10px}
 }
 @media(max-width:365px){.topbar .wordmark{font-size:27px}.top-actions{gap:3px}.talents-open,.shop-open,.gear{width:34px;height:34px;min-width:34px;min-height:34px}.wallet{padding:6px;font-size:15px;min-width:48px}.wallet .coin{width:18px;height:18px}}
+
+#slide-status{font:700 11px var(--letter);color:var(--deep-teal);background:#d6e8cd;border-radius:20px;padding:4px 8px;white-space:nowrap}

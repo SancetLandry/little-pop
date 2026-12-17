@@ -4,9 +4,9 @@ LittlePop.talents=(()=>{
   const key='popit.talents.v1';
   const branches=[
     {id:'dex',name:'Dextérité',color:'#368f98',nodes:[
-      {id:'slide1',name:'Pop glissé',effect:'Maintien du clic gauche · 3 pops/s'},
-      {id:'slide2',name:'Glissement II',effect:'Maintien du clic gauche · 4 pops/s'},
-      {id:'slide3',name:'Glissement III',effect:'Maintien du clic gauche · 5 pops/s'}]},
+      {id:'slide1',name:'Pop glissé',effect:'3 pops max. par maintien · Recharge 1 s'},
+      {id:'slide2',name:'Glissement II',effect:'4 pops max. par maintien · Recharge 1 s'},
+      {id:'slide3',name:'Glissement III',effect:'5 pops max. par maintien · Recharge 1 s'}]},
     {id:'impact',name:'Impact',color:'#bc841f',nodes:[
       {id:'double1',name:'Double pop',effect:'5 % de chance de pop une voisine normale'},
       {id:'double2',name:'Double pop II',effect:'10 % de chance de pop une voisine normale'},

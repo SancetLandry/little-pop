@@ -6,7 +6,8 @@
   const {boards,save,sprites,catalog,audio,talents,effects:fx}=LittlePop;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state=save.load(reduced);
-  const talentState=talents.load();let talentUI=null,held=null;
+  const talentState=talents.load();let talentUI=null,held=null,slideReadyAt=0;
+  const slideCooldown=1000;
   const popped=new Set(state.popped);
   let gold=new Set(state.gold),diamond=new Set(state.diamond),explosive=new Set(state.explosive);
   let cells=boards.cellsFor(state.layout),w=1,h=1,z=state.zoom,x=0,y=0;
@@ -29,13 +30,13 @@
     const progression=talents.stats(talentState);
     $('hud-level').textContent='Niv. '+progression.level;
     $('hud-talent-points').hidden=!progression.points;
-    $('hud-talent-points').textContent=progression.points;talentUI?.progress();
+    $('hud-talent-points').textContent=progression.points;talentUI?.progress();updateSlideStatus(performance.now());
     $('minus').disabled=z<=.5;$('plus').disabled=z>=3;
   }
   function next(now){
     if(!state.bag.length)state.bag=boards.shuffledBag(state.layout);
     state.layout=state.bag.shift();state.palette=boards.nextPalette(state.palette);
-    state.round++;popped.clear();held=null;complete=null;born=now;idles.clear();
+    state.round++;finishSlide();popped.clear();complete=null;born=now;idles.clear();
     cells=boards.cellsFor(state.layout);const specials=catalog.freshSpecials(cells.length,[],null,talents.bonuses(talentState));gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
     // Le zoom est conservé; la caméra se recentre sur la nouvelle forme.
     if(down){down.x=0;down.y=0;down.a=down.lastA;down.b=down.lastB;}
@@ -67,7 +68,7 @@
   function draw(now){
     raf=0;
     if(complete!==null&&now-complete>=fx.config.transition)next(now);
-    drainSlide(now);
+    updateSlideStatus(now);
     for(const [i,a] of idles){if(now-a.time>=a.duration||popped.has(i))idles.delete(i)}
     const s=scale();
     const shake=fx.shake(now,shakeAt,state.shake&&!drag);
@@ -103,7 +104,7 @@
     effects=effects.filter(r=>now-r.time<fx.config.reward);
     effects.forEach(r=>fx.renderPop(ctx,now,r,reduced,state.zen));
     ctx.restore();
-    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||held?.pending.length)requestDraw();
+    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||now<slideReadyAt)requestDraw();
   }
   function resize(){
     w=Math.max(1,c.clientWidth);h=Math.max(1,c.clientHeight);
@@ -146,37 +147,49 @@
     }
     audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial});
     if(popped.size===cells.length)complete=now;
-    persist();updateHUD();requestDraw();
+    persist();updateHUD();requestDraw();return true;
   }
-  // Détecte aussi les bulles traversées entre deux événements souris.
+  function updateSlideStatus(now){
+    const status=$('slide-status'),limit=talents.bonuses(talentState).slide;
+    status.hidden=!limit;
+    if(!limit)return;
+    const remaining=Math.max(0,slideReadyAt-now);
+    const label=remaining>0?'Glissé · '+(Math.ceil(remaining/100)/10).toFixed(1).replace('.',',')+' s':
+      held?held.remaining===0?'Glissé · Relâche le clic':'Glissé · '+held.remaining+'/'+limit:'Glissé · Prêt';
+    if(status.textContent!==label)status.textContent=label;
+  }
+  function startCooldown(){
+    slideReadyAt=performance.now()+slideCooldown;
+    if(held)held.cooldownStarted=true;
+    updateSlideStatus(performance.now());requestDraw();
+  }
+  function finishSlide(){
+    if(held?.usedSlide&&!held.cooldownStarted)startCooldown();
+    held=null;updateSlideStatus(performance.now());requestDraw();
+  }
+  // Chaque maintien autorise 3/4/5 pops manuels, sans délai entre eux.
   function slideTo(a,b){
-    if(!held||complete!==null)return;
-    const rate=talents.bonuses(talentState).slide;
-    if(!rate){held=null;return}
+    if(!held||held.remaining<=0||complete!==null)return;
+    if(!talents.bonuses(talentState).slide){finishSlide();return}
     const s=scale(),ax=held.a,ay=held.b,dx=a-ax,dy=b-ay;
     held.a=a;held.b=b;
     if(dx*dx+dy*dy<.01)return;
     const hits=[];
     for(let i=0;i<cells.length;i++){
-      if(popped.has(i)||held.pending.includes(i))continue;
+      if(popped.has(i))continue;
       const cx=w/2+x+cells[i].x*s,cy=h/2+y+cells[i].y*s;
       const t=Math.max(0,Math.min(1,((cx-ax)*dx+(cy-ay)*dy)/(dx*dx+dy*dy)));
       if(Math.hypot(ax+t*dx-cx,ay+t*dy-cy)<25*s)hits.push({i,t});
     }
     hits.sort((a,b)=>a.t-b.t);
-    // File courte : aucun pop automatique sur des bulles non traversées.
-    for(const {i} of hits)if(held.pending.length<rate)held.pending.push(i);
-    drainSlide(performance.now());
-    if(held?.pending.length)requestDraw();
-  }
-  function drainSlide(now){
-    if(!held||complete!==null||drag)return;
-    const rate=talents.bonuses(talentState).slide;
-    if(!rate){held=null;return}
-    while(held.pending.length&&popped.has(held.pending[0]))held.pending.shift();
-    if(held.pending.length&&now-held.last>=1000/rate){
-      const i=held.pending.shift();held.last=now;pop(i);
+    for(const {i} of hits){
+      if(!held.remaining||complete!==null)break;
+      if(pop(i)){
+        held.remaining--;held.usedSlide=true;
+        if(!held.remaining)startCooldown();
+      }
     }
+    updateSlideStatus(performance.now());
   }
   function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
   c.addEventListener('pointerdown',e=>{
@@ -184,10 +197,15 @@
     keyboardIndex=-1;
     if(e.button===2||e.pointerType==='touch'){
       if(down)return;
-      held=null;e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
+      finishSlide();e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
       drag=e.button===2;c.setPointerCapture(e.pointerId);if(drag)c.style.cursor='grabbing';
-    }else if(e.button===0&&!drag){e.preventDefault();pop(hit(a,b));cursor(a,b);
-      if(talents.bonuses(talentState).slide){held={id:e.pointerId,a,b,last:-Infinity,pending:[]};c.setPointerCapture(e.pointerId)}
+    }else if(e.button===0&&!drag){e.preventDefault();
+      const hitPop=pop(hit(a,b)),limit=talents.bonuses(talentState).slide;
+      if(limit&&performance.now()>=slideReadyAt&&!held){
+        held={id:e.pointerId,a,b,remaining:limit-(hitPop?1:0),usedSlide:false,cooldownStarted:false};
+        c.setPointerCapture(e.pointerId);
+      }
+      cursor(a,b);updateSlideStatus(performance.now());
     }
     requestDraw();
   });
@@ -200,19 +218,19 @@
       if(drag){x=down.x+a-down.a;y=down.y+b-down.b;c.style.cursor='grabbing';requestDraw()}
     }else{
       if(held&&held.id===e.pointerId){
-        if(!(e.buttons&1)||(e.buttons&2))held=null;
+        if(!(e.buttons&1)||(e.buttons&2))finishSlide();
         else slideTo(a,b);
       }
       cursor(a,b);
     }
   });
   c.addEventListener('pointerup',e=>{
-    if(held&&held.id===e.pointerId)held=null;
+    if(held&&held.id===e.pointerId)finishSlide();
     if(!down||down.id!==e.pointerId)return;
     const [a,b]=pos(e);if(down.touch&&!drag)pop(hit(a,b));
     cancel();cursor(a,b);requestDraw();
   });
-  function cancel(){held=null;down=null;drag=false;c.style.cursor='default'}
+  function cancel(){finishSlide();down=null;drag=false;c.style.cursor='default'}
   c.addEventListener('pointercancel',cancel);c.addEventListener('lostpointercapture',cancel);
   window.addEventListener('blur',cancel);
   document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancel()});
@@ -270,7 +288,7 @@
   $('zen').onclick=()=>{setZen(true);closeSettings();$('zen-exit').focus()};
   $('zen-exit').onclick=()=>setZen(false);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zen)setZen(false)});
-  talentUI=LittlePop.talentUI.init({state:talentState,onChange:()=>{held=null;persist();updateHUD();requestDraw()}});
+  talentUI=LittlePop.talentUI.init({state:talentState,onChange:()=>{finishSlide();persist();updateHUD();requestDraw()}});
   LittlePop.shop.init({state,reduced,onChange:()=>{persist();updateHUD();requestDraw()}});
   $('game').classList.toggle('zen',state.zen);$('zen').setAttribute('aria-pressed',String(state.zen));
   new ResizeObserver(resize).observe(c);

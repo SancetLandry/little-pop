@@ -188,11 +188,10 @@ function coord(i){
  return {clientX:650+p.x*sc,clientY:330+p.y*sc};
 }
 g.click(1);g.emit('pointermove',coord(2));assert.equal(ts().xp,102);
-g.emit('pointermove',coord(3));assert.equal(ts().xp,102);
-g.advance(200);assert.equal(ts().xp,102);
-g.advance(134);assert.equal(ts().xp,103);
+g.emit('pointermove',coord(3));assert.equal(ts().xp,103);
 g.emit('pointermove',coord(4));assert.equal(ts().xp,103);
-g.emit('pointerup',{buttons:0});g.advance(500);g.emit('pointermove',coord(4));assert.equal(ts().xp,103);
+g.advance(1500);g.emit('pointermove',coord(4));assert.equal(ts().xp,103);
+g.emit('pointerup',{buttons:0});
 g=makeGame();assert.equal(ts().xp,103);assert.equal(g.state().money,4);
 g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().xp,103);
 rich={version:1,xp:10000,unlocked:[],disabled:[],bonusCarry:0};
@@ -212,20 +211,46 @@ assert.equal(g.context.LittlePop.catalog.freshSpecials(2,[],null,{goldChance:.01
 assert.equal(g.context.LittlePop.catalog.freshSpecials(2).gold.length,0);
 console.log('OK : XP unique, seuils, UI talents, pop glissé limité, double pop, dépendances, bonus, redistribution et sauvegarde V3 indépendante.');
 
-// Correctif V0.5.1 : un seul événement souris peut traverser plusieurs bulles.
+// V0.5.2 : quota par maintien, recharge, arrêt même après expiration.
 const sweep=g.state();
 Object.assign(sweep,{layout:0,popped:[],money:0,gold:[],diamond:[],explosive:[],zoom:1});
-storage.set('little-pop.v1',JSON.stringify(sweep));
-storage.set(t.key,JSON.stringify({version:1,xp:100,unlocked:['slide1'],disabled:[],bonusCarry:0}));
-g=makeGame();
-g.click(0);
-g.emit('pointermove',coord(3)); // saute les coordonnées intermédiaires
-assert.deepEqual(g.state().popped,[0,1]);
-g.advance(334);assert.deepEqual(g.state().popped,[0,1,2]);
-g.advance(334);assert.deepEqual(g.state().popped,[0,1,2,3]);
-g.emit('pointermove',coord(4));g.emit('pointerup',{buttons:0});
-g.advance(1000);assert.deepEqual(g.state().popped,[0,1,2,3]);
-g.emit('pointerdown',{button:2,buttons:2,...coord(4)});
-g.emit('pointermove',{buttons:2,...coord(5)});g.emit('pointerup',{button:2,buttons:0,...coord(5)});
-assert.equal(g.state().money,4);
-console.log('OK : glissement rapide détecté, débit limité, arrêt au relâchement, déplacement droit sans pop.');
+function slideGame(unlocked,disabled=[]){
+ storage.set('little-pop.v1',JSON.stringify(sweep));
+ storage.set(t.key,JSON.stringify({version:1,xp:10000,unlocked,disabled,bonusCarry:0}));
+ return makeGame();
+}
+for(const limit of [3,4,5]){
+ g=slideGame(['slide1','slide2','slide3'].slice(0,limit-2));
+ g.click(0);g.emit('pointermove',coord(5));
+ assert.equal(g.state().popped.length,limit);
+ assert.equal(g.state().money,limit);
+ assert.ok(g.el('slide-status').textContent.includes('1,0 s'));
+ g.advance(1100);g.emit('pointermove',coord(11));assert.equal(g.state().money,limit);
+ g.emit('pointerup',{buttons:0});
+ g.click(6);g.emit('pointermove',coord(11));assert.equal(g.state().money,limit*2);
+ g.emit('pointerup',{buttons:0});
+ // Le clic normal reste disponible pendant la recharge.
+ g.click(12);g.emit('pointermove',coord(17));assert.equal(g.state().money,limit*2+1);
+ g.advance(1100);g.emit('pointermove',coord(18));assert.equal(g.state().money,limit*2+1);
+ g.emit('pointerup',{buttons:0});
+ g.click(18);g.emit('pointermove',coord(23));assert.equal(g.state().money,limit*3+1);
+ g.emit('pointerup',{buttons:0});
+}
+// Relâcher avant le quota déclenche la recharge si le talent a servi.
+g=slideGame(['slide1']);
+g.click(0);g.emit('pointermove',coord(1));g.emit('pointerup',{buttons:0});
+assert.equal(g.state().money,2);
+g.click(2);g.emit('pointermove',coord(5));assert.equal(g.state().money,3);
+g.emit('pointerup',{buttons:0});g.advance(1000);
+g.click(6);g.emit('pointermove',coord(11));assert.equal(g.state().money,6);
+g.emit('pointerup',{buttons:0});
+// Sans talent, et avec talent désactivé : jamais de glissement.
+for(const [unlocked,disabled] of [[[],[]],[['slide1'],['slide1']]]){
+ g=slideGame(unlocked,disabled);g.click(0);g.emit('pointermove',coord(5));g.advance(2000);
+ assert.equal(g.state().money,1);g.emit('pointerup',{buttons:0});
+ g.click(1);assert.equal(g.state().money,2);g.emit('pointerup',{buttons:0});
+ g.emit('pointerdown',{button:2,buttons:2,...coord(4)});
+ g.emit('pointermove',{buttons:2,...coord(5)});g.emit('pointerup',{button:2,buttons:0,...coord(5)});
+ assert.equal(g.state().money,2);
+}
+console.log('OK : quotas 3/4/5 instantanés, recharge 1 s, clic individuel disponible, arrêt jusqu’au prochain maintien, talent désactivé et clic droit.');
