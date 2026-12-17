@@ -3,17 +3,18 @@
 (() => {
   const $=id=>document.getElementById(id);
   const c=$('board'),ctx=c.getContext('2d');
-  const {boards,save,sprites,effects:fx}=LittlePop;
+  const {boards,save,sprites,catalog,effects:fx}=LittlePop;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state=save.load(reduced);
   const popped=new Set(state.popped);
+  let gold=new Set(state.gold);
   let cells=boards.cellsFor(state.layout),w=1,h=1,z=state.zoom,x=0,y=0;
   let down=null,drag=false,complete=null,born=null,raf=0,shakeAt=-1000,effects=[],idles=new Map(),idleTimer=0;
   let keyboardIndex=-1;
   $('shake').checked=state.shake;
   $('life').checked=state.life;
   function persist(){
-    state.popped=[...popped];state.zoom=z;
+    state.popped=[...popped];state.gold=[...gold];state.zoom=z;
     $('save-status').textContent=save.write(state)?'':'Sauvegarde locale indisponible sur ce navigateur.';
   }
   function updateHUD(){
@@ -28,7 +29,7 @@
     if(!state.bag.length)state.bag=boards.shuffledBag(state.layout);
     state.layout=state.bag.shift();state.palette=boards.nextPalette(state.palette);
     state.round++;popped.clear();complete=null;born=now;idles.clear();
-    cells=boards.cellsFor(state.layout);x=0;y=0;keyboardIndex=-1;
+    cells=boards.cellsFor(state.layout);gold=new Set(catalog.freshGold(cells.length));x=0;y=0;keyboardIndex=-1;
     // Le zoom est conservé; la caméra se recentre sur la nouvelle forme.
     if(down){down.x=0;down.y=0;down.a=down.lastA;down.b=down.lastB;}
     persist();updateHUD();
@@ -65,6 +66,7 @@
     ctx.setTransform(c.width/w,0,0,c.height/h,0,0);ctx.clearRect(0,0,w,h);
     ctx.imageSmoothingEnabled=false;
     const appearing=born!==null&&!reduced&&now-born<fx.config.appear;
+    let shimmer=false;
     ctx.save();ctx.translate(w/2+x+shake.x,h/2+y+shake.y);ctx.scale(s,s);
     cells.forEach((cell,i)=>{
       // Ne pas dessiner les bulles complètement hors du cadre.
@@ -75,7 +77,14 @@
       }else{
         if(appearing)ctx.globalAlpha=Math.max(0,Math.min(1,(now-born)/fx.config.appear));
         if(idles.has(i))fx.idleTransform(ctx,now,idles.get(i));
-        ctx.drawImage(sprites.cache[state.palette],-26.25,-26.25,52.5,52.5);
+        ctx.drawImage(gold.has(i)?sprites.gold:sprites.get(state.skin,state.palette),-26.25,-26.25,52.5,52.5);
+        if(gold.has(i)&&!reduced){
+          shimmer=true;
+          const sparkle=.5+.5*Math.sin(now/280+i*1.9);
+          ctx.globalAlpha=.5+.5*sparkle;ctx.fillStyle='#ffed9b';
+          fx.star(ctx,17,-16,3.8+1.2*sparkle);
+          ctx.globalAlpha=1;
+        }
       }
       ctx.restore();
       if(keyboardIndex===i&&document.activeElement===c&&!popped.has(i)){
@@ -84,9 +93,9 @@
       }
     });
     effects=effects.filter(r=>now-r.time<fx.config.reward);
-    effects.forEach(r=>fx.renderPop(ctx,now,r,reduced));
+    effects.forEach(r=>fx.renderPop(ctx,now,r,reduced,state.zen));
     ctx.restore();
-    if(complete!==null||appearing||shake.active||idles.size||effects.length)requestDraw();
+    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer)requestDraw();
   }
   function resize(){
     w=Math.max(1,c.clientWidth);h=Math.max(1,c.clientHeight);
@@ -107,8 +116,10 @@
   function pop(i){
     if(i<0||popped.has(i)||complete!==null)return;
     const now=performance.now();popped.add(i);idles.delete(i);shakeAt=now;
-    effects.push({...cells[i],time:now,angle:Math.random()*Math.PI*2,colors:boards.palettes[state.palette].slice(0,3)});
-    state.money++;if(popped.size===cells.length)complete=now;
+    const golden=gold.has(i),reward=golden?catalog.goldReward:1;
+    const colors=catalog.get('skin',state.skin).colors||boards.palettes[state.palette];
+    effects.push({...cells[i],time:now,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,golden,reward});
+    state.money+=reward;if(popped.size===cells.length)complete=now;
     persist();updateHUD();requestDraw();
   }
   function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
@@ -162,6 +173,15 @@
   $('fit').onclick=()=>{z=1;x=0;y=0;persist();updateHUD();requestDraw()};
   $('shake').onchange=()=>{state.shake=$('shake').checked;persist();requestDraw()};
   $('life').onchange=()=>{state.life=$('life').checked;if(!state.life)idles.clear();persist();requestDraw()};
+  function setZen(enabled){
+    state.zen=enabled;$('game').classList.toggle('zen',enabled);
+    $('zen').setAttribute('aria-pressed',String(enabled));persist();requestDraw();
+  }
+  $('zen').onclick=()=>setZen(true);
+  $('zen-exit').onclick=()=>setZen(false);
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zen)setZen(false)});
+  LittlePop.shop.init({state,reduced,onChange:()=>{persist();updateHUD();requestDraw()}});
+  $('game').classList.toggle('zen',state.zen);$('zen').setAttribute('aria-pressed',String(state.zen));
   new ResizeObserver(resize).observe(c);
   if(popped.size===cells.length)next(performance.now());
   updateHUD();persist();resize();scheduleIdle();

@@ -16,11 +16,11 @@ const assert = require('node:assert/strict');
  },i);
  await page.locator('#life').uncheck();
  await page.locator('#shake').uncheck();
- const a=await coord(0);await page.mouse.click(a.x,a.y);
- assert.equal((await state()).money,1); await page.mouse.click(a.x,a.y);assert.equal((await state()).money,1);
- await page.reload();assert.equal((await state()).money,1);assert.deepEqual((await state()).popped,[0]);assert.equal(await page.locator('#life').isChecked(),false);
+ const firstReward=(await state()).gold.includes(0)?10:1;const a=await coord(0);await page.mouse.click(a.x,a.y);
+ assert.equal((await state()).money,firstReward); await page.mouse.click(a.x,a.y);assert.equal((await state()).money,firstReward);
+ await page.reload();assert.equal((await state()).money,firstReward);assert.deepEqual((await state()).popped,[0]);assert.equal(await page.locator('#life').isChecked(),false);
  await page.locator('#plus').click();assert.equal(await page.locator('#fit').innerText(),'125%');
- await page.mouse.move(650,450);await page.mouse.down({button:'right'});await page.mouse.move(700,500,{steps:5});await page.mouse.up({button:'right'});assert.equal((await state()).money,1);
+ await page.mouse.move(650,450);await page.mouse.down({button:'right'});await page.mouse.move(700,500,{steps:5});await page.mouse.up({button:'right'});assert.equal((await state()).money,firstReward);
  await page.mouse.wheel(0,-100);assert.ok((await state()).zoom>1.25);
  await page.locator('#fit').click();assert.equal((await state()).zoom,1);
  // Cycle complet, puis le début du suivant; aucun doublon de forme avant la fin d'un cycle.
@@ -35,10 +35,19 @@ const assert = require('node:assert/strict');
   const n=await page.evaluate(i=>LittlePop.boards.cellsFor(i).length,before.layout);
   for(let i=0;i<n;i++){if(before.popped.includes(i))continue;const p=await coord(i);await page.mouse.click(p.x,p.y)}
   await page.waitForFunction(r=>JSON.parse(localStorage.getItem('little-pop.v1')).round===r+1,r);
-  assert.equal((await state()).money,before.money+n-before.popped.length);
+  assert.equal((await state()).money,before.money+n-before.popped.length+9*before.gold.filter(i=>!before.popped.includes(i)).length);
  }
  assert.equal(seen.size,8);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight),false);
+ await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('little-pop.v1'));s.money=1000;localStorage.setItem('little-pop.v1',JSON.stringify(s))});await page.reload();
+ await page.locator('#shop-open').click();
+ await page.locator('.shop-preview').nth(1).click();assert.equal((await state()).money,1000);
+ await page.locator('[data-item="strawberry"]').click();assert.equal((await state()).money,850);
+ assert.equal((await state()).skin,'strawberry');
+ await page.locator('#tab-effect').click();await page.locator('[data-item="sparkles"]').click();assert.equal((await state()).money,600);
+ await page.locator('#shop-close').click();await page.locator('#zen').click();
+ assert.equal(await page.locator('.topbar').isVisible(),false);assert.equal((await state()).zen,true);
+ await page.keyboard.press('Escape');assert.equal((await state()).zen,false);
  assert.deepEqual(errors,[]);
  await page.evaluate(()=>localStorage.clear());await page.reload();
  await page.screenshot({path:process.env.SCREENSHOT||'desktop.png'});
@@ -47,8 +56,9 @@ const assert = require('node:assert/strict');
  assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight),false);
  const box=await phone.locator('#board').boundingBox();
  const s=Math.min(1.65,(box.width-18)/324,(box.height-18)/324);
+ const phoneReward=await phone.evaluate(()=>JSON.parse(localStorage.getItem('little-pop.v1')).gold.includes(0)?10:1);
  await phone.touchscreen.tap(box.x+box.width/2-135*s,box.y+box.height/2-135*s);
- assert.equal(await phone.locator('#money').innerText(),'1');
+ assert.equal(await phone.locator('#money').innerText(),String(phoneReward));
  await phone.screenshot({path:process.env.MOBILE_SCREENSHOT||'mobile.png'});
  console.log('OK : 9 transitions, 8 formes uniques, palettes distinctes, compteur, sauvegarde, zoom, déplacement, tactile, aucun débordement ni erreur JS.');
  }finally{await browser.close()}

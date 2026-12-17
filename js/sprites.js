@@ -13,16 +13,27 @@ LittlePop.sprites = (() => {
     points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
     ctx.closePath();ctx.fill();
   }
-  function make(palette) {
+  function make(palette,id) {
     const canvas=document.createElement('canvas');canvas.width=canvas.height=42;
     const ctx=canvas.getContext('2d');
     poly(ctx,shape,palette?'#293f46':'#d9d4b8');
     if(palette) {
       layers.forEach((points,i)=>poly(ctx,points,palette[i]));
       ctx.fillStyle=palette[3];ctx.fillRect(11,20,3,3);
+      if(id==='galaxy') {
+        ctx.fillRect(27,12,2,7);ctx.fillRect(24,15,8,2);ctx.fillRect(18,24,2,5);ctx.fillRect(16,26,6,1);
+        ctx.fillRect(29,25,2,2);
+      }
+      if(id==='lava') {
+        poly(ctx,[[9,19],[15,19],[15,23],[21,23],[21,19],[27,19],[27,23],[32,23],[32,27],[25,27],[25,29],[17,29],[17,26],[10,26]],'#ffce64');
+        ctx.fillStyle='#ffed9b';ctx.fillRect(22,21,3,2);
+      }
     }
     return canvas;
   }
-  const cache=LittlePop.boards.palettes.map(make), empty=make(null);
-  return {cache,empty};
+  const cache=LittlePop.boards.palettes.map(p=>make(p)), empty=make(null);
+  const customs=Object.fromEntries(LittlePop.catalog.skins.filter(s=>s.colors).map(s=>[s.id,make(s.colors,s.id)]));
+  const gold=make(LittlePop.catalog.goldColors);
+  function get(id,palette){return customs[id]||cache[palette]}
+  return {cache,empty,customs,gold,get};
 })();

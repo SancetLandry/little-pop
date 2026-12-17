@@ -1,6 +1,22 @@
-# Little Pop! — v0.2.0
+# Little Pop! — v0.3.0
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## Nouveautés de la V0.3 — Little Shop
+
+- Boutique de six skins (classique gratuit, fraise, citron, menthe, galaxie, lave) et six effets (onde classique, étincelles, cœurs, confettis, onde cosmique, éclair).
+- Prévisualisations gratuites en cliquant sur les vignettes. Achat en pièces virtuelles et équipement immédiat. Les objets achetés restent possédés. Un skin non classique remplace la couleur aléatoire des planches.
+- Bulle dorée : 1 % de chance par bulle lors de la génération d'une planche, 10 pièces au lieu d'une, aucun délai ni disparition automatique. Les bulles dorées et leur état sont sauvegardés.
+- Mode Zen : masque le compteur, les détails de planche, les textes +1/+10 et la boutique. Les gains sont conservés. Bouton Quitter Zen ou Échap.
+- Sauvegarde V2 compatible avec l'ancienne sauvegarde V1 : même clé `little-pop.v1`, migration automatique de l'argent et de la progression. Les nouveaux achats, équipements, bulles dorées et le mode Zen sont enregistrés.
+
+### Mise à jour du site existant
+
+Décompressez l'archive V0.3. Dans votre dépôt GitHub existant, ouvrez Add file > Upload files.
+Glissez les fichiers racine et, surtout, **le dossier js entier** (pas les cinq ou sept fichiers à plat).
+Le dossier du dépôt doit contenir `index.html`, `style.css`, `js/catalog.js` et `js/shop.js` parmi les autres scripts.
+Validez les remplacements en un seul commit, attendez le succès du déploiement dans Actions puis actualisez le jeu (Ctrl+F5).
+Ne supprimez pas les données du site : la migration conservera les gains.
 
 ## Jouer localement
 
@@ -15,7 +31,7 @@ Ouvrez ensuite http://localhost:8000. Si Python n'est pas installé, utilisez pa
 
 ## Contrôles
 
-- Clic gauche : pop instantané, +1 pièce virtuelle.
+- Clic gauche : pop instantané, +1 pièce virtuelle (+10 pour une bulle dorée).
 - Clic droit maintenu : mouvement libre, sans barres de défilement.
 - Molette : zoom centré sur le curseur.
 - Boutons − / + : zoom ; pourcentage : recentrer et revenir à 100 %.
@@ -37,12 +53,14 @@ La progression (pièces, planche, bulles éclatées, ordre du cycle, paramètres
 
 Documentation officielle : https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
 
-Attention : un dépôt public et une publication rendent le code et le jeu accessibles publiquement. Ce projet n'a pas été publié.
+Attention : un dépôt public et une publication rendent le code et le jeu accessibles publiquement. Cette version n'a pas été publiée automatiquement.
 
 ## Faire évoluer le jeu
 
 - `index.html` : structure, commandes et textes.
 - `style.css` : apparence et adaptation à la taille de l'écran.
+- `js/catalog.js` : prix, skins, effets, rareté et économie.
+- `js/shop.js` : boutique, prévisualisations, achat et équipement.
 - `js/boards.js` : huit formes, six palettes et cycle mélangé.
 - `js/sprites.js` : sprites de bulles, cache pixel art.
 - `js/effects.js` : onde, particules, +1, shake et animations d'attente.
@@ -55,7 +73,7 @@ Pour une mise à jour : modifiez les fichiers localement, testez, puis importez 
 
 ## Choix de cette version
 
-Le style et les mécaniques sont issus du dernier prototype, avec une interface remplissant la fenêtre. La taille des bulles est adaptée à la zone disponible. Les effets respectent la préférence de réduction des mouvements au démarrage (shake et animations d'attente désactivés). Le jeu ne contient ni boutique, ni publicité, ni compte, ni chronomètre. Les sons ne sont pas encore intégrés.
+Le style et les mécaniques sont issus du dernier prototype, avec une interface remplissant la fenêtre. La taille des bulles est adaptée à la zone disponible. Les effets respectent la préférence de réduction des mouvements au démarrage (shake et animations d'attente désactivés). Le jeu contient une boutique cosmétique en pièces virtuelles, mais ni publicité, ni compte, ni chronomètre. Les sons ne sont pas encore intégrés.
 
 ## Tests de développement (facultatifs)
 
