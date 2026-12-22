@@ -70,19 +70,27 @@ LittlePop.talents=(()=>{
     nova:[[0,0],[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]],
     line:[[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1],[-2,0],[2,0],[-2,-1],[2,-1],[-2,1],[2,1]]
   };
+  // L'ancre est une case de la grille, existante ou non, jamais une bulle de remplacement.
+  function anchorAt(cells,i,bonus){
+    if(typeof i==='number')return Number.isInteger(i)&&i>=0&&i<cells.length?cells[i]:null;
+    return bonus.power&&i&&Number.isFinite(i.x)&&Number.isFinite(i.y)?i:null;
+  }
+  function snap(gx,gy,cols,rows,step=54){
+    // Même origine que boards.cellsFor(), y compris les dimensions paires.
+    const ox=-(cols-1)/2,oy=-(rows-1)/2;
+    return {x:(Math.round(gx/step-ox)+ox)*step,y:(Math.round(gy/step-oy)+oy)*step};
+  }
   function footprint(cells,i,bonus,step=54){
-    if(i<0||i>=cells.length)return [];
-    const p=cells[i];
+    const p=anchorAt(cells,i,bonus);if(!p)return [];
     return (patterns[bonus.power]||[[0,0]]).map(([dx,dy])=>({x:p.x+dx*step,y:p.y+dy*step}));
   }
   function targets(cells,popped,i,bonus,step=54){
-    if(i<0||i>=cells.length||popped.has(i))return [];
     return footprint(cells,i,bonus,step).map(p=>cells.findIndex(c=>c.x===p.x&&c.y===p.y)).filter(j=>j>=0&&!popped.has(j));
   }
   function plan(cells,popped,explosive,i,bonus,step=54){
-    if(i<0||i>=cells.length||popped.has(i))return {ready:false,activated:false,direct:[],chain:[],footprint:[]};
-    const ready=!!bonus.power;
+    const area=footprint(cells,i,bonus,step);
     const direct=targets(cells,popped,i,bonus,step);
+    const ready=!!bonus.power&&direct.length>0;
     const activated=ready&&direct.length>1;
     const chain=[],seen=new Set(popped);
     for(const index of direct)if(!seen.has(index)){seen.add(index);chain.push(index)}
@@ -91,7 +99,7 @@ LittlePop.talents=(()=>{
       const p=cells[index];
       for(let j=0;j<cells.length;j++)if(!seen.has(j)&&Math.abs(cells[j].x-p.x)<=step+.001&&Math.abs(cells[j].y-p.y)<=step+.001){seen.add(j);chain.push(j)}
     }
-    return {ready,activated,direct,chain,footprint:footprint(cells,i,bonus,step)};
+    return {ready,activated,direct,chain,footprint:area};
   }
-  return {key,oldKey,branches,nodes,get,threshold,level,stats,load,write,active,canUnlock,unlock,toggle,reset,bonuses,normalReward,targets,plan};
+  return {key,oldKey,branches,nodes,get,threshold,level,stats,load,write,active,canUnlock,unlock,toggle,reset,bonuses,normalReward,snap,targets,plan};
 })();

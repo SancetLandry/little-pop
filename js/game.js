@@ -150,10 +150,16 @@
     const gx=(a-w/2-x)/scale(),gy=(b-h/2-y)/scale();
     return cells.findIndex(cell=>Math.hypot(gx-cell.x,gy-cell.y)<25);
   }
+  function aim(a,b,bonus=talents.bonuses(talentState)){
+    if(!bonus.power)return hit(a,b);
+    const gx=(a-w/2-x)/scale(),gy=(b-h/2-y)/scale();
+    const layout=surprises.layoutFor(state.layout,state.event,state.generated);
+    return talents.snap(gx,gy,layout.rows[0].length,layout.rows.length,boards.step);
+  }
   function paletteFor(i){return state.event==='rainbow'?(i+state.palette)%boards.palettes.length:state.palette}
   function colorsFor(i){return state.event==='rainbow'?boards.palettes[paletteFor(i)]:catalog.get('skin',state.skin).colors||boards.palettes[state.palette]}
   function pop(i){
-    if(i<0||popped.has(i)||complete!==null)return;
+    if(complete!==null)return;
     const now=performance.now(),bonus=talents.bonuses(talentState);
     const {activated,chain}=talents.plan(cells,popped,explosive,i,bonus,boards.step);
     if(!chain.length)return;
@@ -166,7 +172,7 @@
       if(delay)pendingVisual.set(index,now+delay);
       popped.add(index);idles.delete(index);
       const special=gold.has(index)?'gold':diamond.has(index)?'diamond':explosive.has(index)?'explosive':'normal';
-      if(index===i)soundSpecial=special;
+      if(order===0)soundSpecial=special;
       const reward=special==='gold'?catalog.goldReward:special==='diamond'?catalog.diamondReward:special==='normal'?talents.normalReward(talentState):1;
       const colors=special==='gold'?catalog.goldColors:special==='diamond'?catalog.diamondColors:special==='explosive'?catalog.explosiveColors:colorsFor(index);
       effects.push({...cells[index],time:now+delay,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
@@ -187,14 +193,14 @@
   function refreshPreview(){
     const bonus=talents.bonuses(talentState);
     const i=drag||down||complete!==null||!bonus.power?-1:
-      hoverPoint?hit(...hoverPoint):keyboardIndex;
-    const next=i>=0&&!popped.has(i)?talents.plan(cells,popped,explosive,i,bonus,boards.step):null;
-    const key=next?.direct.length?bonus.power+':'+next.direct.join(',')+':'+next.chain.join(','):'';
+      hoverPoint?aim(...hoverPoint,bonus):keyboardIndex;
+    const next=i!==-1?talents.plan(cells,popped,explosive,i,bonus,boards.step):null;
+    const key=next?.direct.length?bonus.power+':'+next.footprint[0].x+','+next.footprint[0].y+':'+next.direct.join(',')+':'+next.chain.join(','):'';
     if(key!==previewKey){previewKey=key;previewAt=performance.now();preview=next;requestDraw();}
     updatePowerStatus();
   }
   function clearPreview(){hoverPoint=null;preview=null;previewKey='';updatePowerStatus();requestDraw()}
-  function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
+  function cursor(a,b){const bonus=talents.bonuses(talentState),i=aim(a,b,bonus);c.style.cursor=complete===null&&talents.targets(cells,popped,i,bonus,boards.step).length?'pointer':'default'}
   c.addEventListener('pointerdown',e=>{
     const [a,b]=pos(e);
     keyboardIndex=-1;
@@ -202,7 +208,7 @@
       if(down)return;
       clearPreview();e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
       drag=e.button===2;c.setPointerCapture(e.pointerId);if(drag)c.style.cursor='grabbing';
-    }else if(e.button===0&&!drag&&!down){e.preventDefault();hoverPoint=[a,b];pop(hit(a,b));cursor(a,b);refreshPreview()}
+    }else if(e.button===0&&!drag&&!down){e.preventDefault();hoverPoint=[a,b];pop(aim(a,b));cursor(a,b);refreshPreview()}
     requestDraw();
   });
   c.addEventListener('pointermove',e=>{
@@ -216,7 +222,7 @@
   });
   c.addEventListener('pointerup',e=>{
     if(!down||down.id!==e.pointerId)return;
-    const [a,b]=pos(e);if(down.touch&&!drag)pop(hit(a,b));
+    const [a,b]=pos(e);if(down.touch&&!drag)pop(aim(a,b));
     cancel();cursor(a,b);if(e.pointerType!=='touch'){hoverPoint=[a,b];refreshPreview()}requestDraw();
   });
   function cancel(){down=null;drag=false;c.style.cursor='default';clearPreview()}

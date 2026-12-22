@@ -1,6 +1,12 @@
-# PopIt! — v0.8.3
+# PopIt! — v0.8.4
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8.4 — Ciblage souple
+
+- Avec un pouvoir équipé, le clic vise la case de grille la plus proche du pointeur, y compris les espaces entre bulles, les trous du masque, les cases déjà éclatées et les bords si le motif atteint une bulle intacte.
+- Le motif reste fixe autour de cette case ; l'aperçu et le clic partagent le même calcul. Aucun gain ni effet si aucune bulle ne se trouve dans le motif.
+- Sans pouvoir, le clic sur une bulle intacte reste nécessaire. Le maintien gauche ne déclenche aucun pop supplémentaire.
 
 ## V0.8.3 — Formes pleines
 
@@ -61,7 +67,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.8.3. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.3 - formes pleines`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.4. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.4 - ciblage souple`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 

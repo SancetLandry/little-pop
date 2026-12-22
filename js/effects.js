@@ -87,7 +87,7 @@ LittlePop.effects = (() => {
   function renderPowerPreview(ctx,cells,preview,elapsed,reduced,s,w,h,x,y){
     if(!preview.direct.length)return;
     const q=reduced?1:Math.min(1,elapsed/150),ease=1-(1-q)**3;
-    const direct=new Set(preview.direct),center=preview.direct[0];
+    const direct=new Set(preview.direct),center=preview.footprint[0];
     const visible=p=>Math.abs(p.x*s+x)<w/2+40*s&&Math.abs(p.y*s+y)<h/2+40*s;
     ctx.save();
     // Les cases manquantes matérialisent le motif sans promettre de pop.
@@ -101,7 +101,7 @@ LittlePop.effects = (() => {
     ctx.restore();
     for(const i of preview.chain){
       const p=cells[i];if(!visible(p))continue;
-      const primary=direct.has(i),main=i===center;
+      const primary=direct.has(i),main=p.x===center.x&&p.y===center.y;
       const dark=primary?'#875e13':'#286e83',light=primary?'#ffe59c':'#a8e8f4';
       ctx.globalAlpha=(main?.95:.82)*ease;ctx.strokeStyle=dark;ctx.lineWidth=main?3.4:2.6;
       ctx.beginPath();ctx.arc(p.x,p.y,25.4,0,Math.PI*2);ctx.stroke();

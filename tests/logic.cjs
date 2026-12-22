@@ -328,3 +328,32 @@ storage.set(t.key,JSON.stringify({...rich,equipped:'nova',charge:0}));g=makeGame
 g.emit('pointermove',coord(35));assert.ok(g.el('power-status').textContent.includes('1 cible'));g.click(35);
 g.emit('pointerleave',{});assert.ok(g.el('power-status').textContent.includes('Actif'));
 console.log('OK : aperçu exact des quatre motifs, trous physiques et bulles éclatées, bords, chaînes et aucun gain au survol.');
+
+// V0.8.4 : clic dans l'interstice diagonal, ancre vide, spam sans doublons.
+storage.set('little-pop.v1',JSON.stringify(baselinePower));
+storage.set(t.key,JSON.stringify({...rich,equipped:'nova',disabled:['bonus1']}));
+g=makeGame();
+const gapA=coord(7),gapB=coord(14);
+const gap={clientX:(gapA.clientX+gapB.clientX)/2+0.1,clientY:(gapA.clientY+gapB.clientY)/2+0.1};
+g.emit('pointermove',gap);
+assert.ok(g.el('power-status').textContent.includes('9 cibles'));
+assert.equal(g.state().money,0);
+g.emit('pointerdown',gap);
+assert.equal(g.state().money,9);
+assert.ok(g.state().popped.includes(14));
+g.emit('pointerdown',gap);assert.equal(g.state().money,9);
+// Ancre déjà éclatée, mais une autre partie du carré est intacte.
+g.emit('pointermove',coord(15));assert.ok(g.el('power-status').textContent.includes('3 cibles'));
+g.click(15);assert.equal(g.state().money,12);
+g.emit('pointermove',coord(17));assert.equal(g.state().money,12); // maintien = aucun pop
+g.emit('pointerdown',{clientX:0,clientY:0});assert.equal(g.state().money,12);
+// Une case n'existant pas sur une planche à trous peut être une ancre.
+const holeCells=[{x:-54,y:0},{x:54,y:0},{x:0,y:54},{x:108,y:0}];
+const holePlan=t.plan(holeCells,new Set(),new Set(),{x:0,y:0},{power:'nova'});
+assert.deepEqual(Array.from(holePlan.direct),[0,1,2]);assert.equal(holePlan.footprint.length,9);
+// Sans pouvoir les clics dans les interstices restent sans effet.
+storage.set('little-pop.v1',JSON.stringify(baselinePower));
+storage.set(t.key,JSON.stringify({...rich,equipped:null,disabled:['bonus1']}));
+g=makeGame();g.emit('pointerdown',gap);assert.equal(g.state().money,0);
+g.click(14);assert.equal(g.state().money,1);g.click(14);assert.equal(g.state().money,1);
+console.log('OK : interstices, ancre éclatée/absente, spam, pas de double gain, clic individuel inchangé.');
