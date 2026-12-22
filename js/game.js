@@ -348,7 +348,6 @@
   });
   const statsDialog=$('stats-dialog');
   function openStats(){
-    closeSettings();
     const fmt=n=>n.toLocaleString('fr-FR');
     for(const [key,value] of Object.entries(state.stats))setText($('stats-'+key),fmt(value));
     setText($('stats-skins'),state.ownedSkins.length+' / '+catalog.skins.length);
@@ -356,7 +355,7 @@
   }
   $('stats-open').onclick=openStats;
   $('stats-close').onclick=()=>statsDialog.close();
-  statsDialog.addEventListener('close',()=>settingsOpen.focus());
+  statsDialog.addEventListener('close',()=>$('stats-open').focus());
   statsDialog.addEventListener('click',e=>{if(e.target===statsDialog){const r=statsDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)statsDialog.close()}});
   $('zen').onclick=()=>{setZen(true);closeSettings();$('zen-exit').focus()};
   $('zen-exit').onclick=()=>setZen(false);

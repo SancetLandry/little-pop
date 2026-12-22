@@ -425,7 +425,7 @@ g.el('shop-open').onclick();g.el('tab-fragment').onclick();
 cards=g.el('shop-items').children;assert.equal(cards.length,3);assert.equal(cards[0].children.at(-1).disabled,false);assert.equal(cards[1].children.at(-1).disabled,true);
 cards[0].children.at(-1).onclick();assert.equal(g.state().skin,'aurora');assert.equal(g.state().money,65);
 g.el('shop-close').onclick();
-g.el('settings-open').onclick();g.el('stats-open').onclick();assert.equal(g.el('stats-dialog').open,true);assert.equal(g.el('stats-gold').textContent,'1');assert.equal(g.el('stats-coins').textContent,'65');g.el('stats-close').onclick();
+g.el('stats-open').onclick();assert.ok(!g.el('settings-dialog').open);assert.equal(g.el('stats-dialog').open,true);assert.equal(g.el('stats-gold').textContent,'1');assert.equal(g.el('stats-coins').textContent,'65');g.el('stats-close').onclick();
 vm.runInContext('Math.random=()=>0',g.context);
 for(let i=7;i<36;i++)g.click(i);
 current=g.state();assert.equal(current.stats.fragments,34);assert.equal(current.stats.pops,1036);assert.equal(current.stats.boards,7);assert.equal(current.stats.maxBoard,36);assert.equal(current.stats.maxChain,1);
