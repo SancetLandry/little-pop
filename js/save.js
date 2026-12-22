@@ -1,14 +1,14 @@
 /* Sauvegarde V3, clé stable. Migration des versions V1 et V2. */
 'use strict';
 LittlePop.save = (() => {
-  const key='little-pop.v1', boards=LittlePop.boards, catalog=LittlePop.catalog, surprises=LittlePop.surprises, procedural=LittlePop.procedural;
+  const key='little-pop.v1', boards=LittlePop.boards, catalog=LittlePop.catalog, surprises=LittlePop.surprises, procedural=LittlePop.procedural,progress=LittlePop.progress;
   const validIndex=(v,max)=>Number.isInteger(v)&&v>=0&&v<max;
   const safeInt=(v,fallback,min=0)=>Number.isSafeInteger(v)&&v>=min?v:fallback;
   function initial(reduced) {
     return {version:3,money:0,round:1,layout:0,palette:0,bag:boards.shuffledBag(0).filter(i=>i!==0),popped:[],
       shake:!reduced,life:!reduced,zoom:1,ownedSkins:['classic'],ownedEffects:['classic'],skin:'classic',effect:'classic',
       ownedSounds:['classic'],sound:'classic',muted:false,volume:.65,
-      ...catalog.freshSpecials(boards.cellsFor(0).length),event:null,generated:null,pattern:null,zen:false};
+      ...catalog.freshSpecials(boards.cellsFor(0).length),event:null,generated:null,pattern:null,fragments:progress.cleanFragments(null,['classic']),stats:progress.cleanStats(null),zen:false};
   }
   function validOwned(type,value){
     return ['classic',...new Set(Array.isArray(value)?value.filter(id=>id!=='classic'&&catalog.get(type,id)):[])];
@@ -44,7 +44,7 @@ LittlePop.save = (() => {
         zoom:Number.isFinite(raw.zoom)?Math.max(.5,Math.min(12,raw.zoom)):1,
         ownedSkins,ownedEffects,ownedSounds,skin:ownedSkins.includes(raw.skin)?raw.skin:'classic',effect:ownedEffects.includes(raw.effect)?raw.effect:'classic',
         sound:ownedSounds.includes(raw.sound)?raw.sound:'classic',muted:raw.muted===true,volume:Number.isFinite(raw.volume)?Math.max(0,Math.min(1,raw.volume)):.65,
-        ...specials,event,generated,pattern:surprises.validatePattern(raw.pattern,ownedSkins,event),zen:raw.zen===true};
+        ...specials,event,generated,pattern:surprises.validatePattern(raw.pattern,ownedSkins,event),fragments:progress.cleanFragments(raw.fragments,ownedSkins),stats:progress.cleanStats(raw.stats),zen:raw.zen===true};
     } catch { return base; }
   }
   function write(state) {

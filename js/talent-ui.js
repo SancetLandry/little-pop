@@ -8,6 +8,7 @@ LittlePop.talentUI=(()=>{
     const fmt=n=>n.toLocaleString('fr-FR');
     const text=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value};
     let lastProgress='';
+    const costLabel=id=>t.cost(state,id)+' point'+(t.cost(state,id)>1?'s':'');
     function progress(){
       const s=t.stats(state);
       const signature=s.level+':'+s.points+':'+s.progress;
@@ -30,7 +31,7 @@ LittlePop.talentUI=(()=>{
           btn.setAttribute('aria-pressed',String(selected===n.id));
           const mark=document.createElement('span');mark.className='talent-mark';mark.textContent=acquired?(enabled?'✓':'Ⅱ'):(index+1);
           const name=document.createElement('strong');name.textContent=n.name;
-          const status=document.createElement('small');status.textContent=acquired?(enabled?(n.power?'Équipé':'Actif'):(n.power?'Acquis':'Inactif')):n.minLevel&&t.level(state.xp)<n.minLevel?'Niv. '+n.minLevel:state.unlocked.includes(t.get(n.id).requires)||!t.get(n.id).requires?'1 point':'Verrouillé';
+          const status=document.createElement('small');status.textContent=acquired?(enabled?(n.power?'Équipé':'Actif'):(n.power?'Acquis':'Inactif')):t.level(state.xp)<t.minimum(state,n.id)?'Niv. '+t.minimum(state,n.id):state.unlocked.includes(t.prereq(state,n.id))||!t.prereq(state,n.id)?costLabel(n.id):'Verrouillé';
           btn.append(mark,name,status);btn.onclick=()=>{selected=n.id;message.textContent='';render();tree.querySelector('[data-talent="'+n.id+'"]')?.focus()};
           branch.append(btn);
         }
@@ -45,8 +46,8 @@ LittlePop.talentUI=(()=>{
         action.textContent=node.power?(enabled?'Déséquiper':'Équiper'):(enabled?'Désactiver':'Activer');action.disabled=false;
         $('talent-prereq').textContent=node.power?'Un seul pouvoir équipé à la fois.':'Acquis · gratuit à activer ou désactiver';
       }else{
-        action.textContent='Débloquer · 1 point';action.disabled=!t.canUnlock(state,selected);
-        $('talent-prereq').textContent=node.requires&&!state.unlocked.includes(node.requires)?'Requiert : '+t.get(node.requires).name:node.minLevel&&t.level(state.xp)<node.minLevel?'Requiert : niveau '+node.minLevel:t.stats(state).points===0?'Aucun point disponible.':'Talent disponible';
+        action.textContent='Débloquer · '+costLabel(selected);action.disabled=!t.canUnlock(state,selected);
+        $('talent-prereq').textContent=t.prereq(state,selected)&&!state.unlocked.includes(t.prereq(state,selected))?'Requiert : '+t.get(t.prereq(state,selected)).name:t.level(state.xp)<t.minimum(state,selected)?'Requiert : niveau '+t.minimum(state,selected)+' · '+fmt(t.threshold(t.minimum(state,selected)))+' XP':t.stats(state).points<t.cost(state,selected)?'Points insuffisants.':'Talent disponible';
       }
       $('talent-reset').disabled=state.unlocked.length===0;
     }

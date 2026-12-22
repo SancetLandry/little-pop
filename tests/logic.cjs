@@ -20,7 +20,7 @@ function makeGame(event=null,generate=false){
    requestAnimationFrame:f=>(frame=f,1),cancelAnimationFrame(){},setTimeout:(f,ms)=>(timers.push({f,ms}),timers.length),clearTimeout:()=>{},
    ResizeObserver:class{observe(){}},addEventListener(){}};
  context.window=context;vm.createContext(context);
- for(const file of ['boards','catalog','procedural','surprises','save','sprites','effects','audio','shop','talents','talent-ui','game'])
+ for(const file of ['boards','catalog','progress','procedural','surprises','save','sprites','effects','audio','shop','talents','talent-ui','game'])
    {vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',file+'.js'),'utf8'),context,{filename:file+'.js'});
    if(file==='procedural'){context.LittlePop.procedural.shouldGenerate=()=>generate;context.LittlePop.procedural.classicIndex=()=>0;}
    if(file==='surprises'){context.LittlePop.surprises.originalRoll=context.LittlePop.surprises.roll;context.LittlePop.surprises.roll=()=>event;}}
@@ -71,7 +71,7 @@ const s=g.state(),cat=g.context.LittlePop.catalog;
 assert.equal(cat.buyOrEquip(s,'skin','strawberry').ok,true);assert.equal(s.money,1100);
 assert.equal(cat.buyOrEquip(s,'skin','strawberry').ok,true);assert.equal(s.money,1100);
 assert.equal(cat.buyOrEquip(s,'effect','lightning').ok,false);assert.equal(s.money,1100);
-assert.equal(cat.buyOrEquip(s,'effect','confetti').ok,true);assert.equal(s.money,350);
+s.money+=850;assert.equal(cat.buyOrEquip(s,'effect','confetti').ok,true);assert.equal(s.money,350);
 assert.equal(cat.buyOrEquip(s,'skin','classic').ok,true);assert.equal(s.money,350);
 s.gold=[2];s.diamond=[];s.explosive=[];storage.set('little-pop.v1',JSON.stringify(s));g=makeGame();
 assert.equal(g.state().effect,'confetti');assert.deepEqual(g.state().ownedEffects,['classic','confetti']);
@@ -195,10 +195,10 @@ assert.equal(t.bonuses(rich).power,'line');
 assert.equal(t.bonuses(rich).goldChance,.011);assert.equal(t.bonuses(rich).diamondChance,.0017);
 assert.equal(Array.from({length:20},()=>t.normalReward(rich)).reduce((a,b)=>a+b),21);
 t.toggle(rich,'nova');assert.equal(t.bonuses(rich).power,'nova');t.toggle(rich,'nova');assert.equal(t.bonuses(rich).power,null);
-storage.set(t.key,JSON.stringify({...rich,unlocked:[...rich.unlocked,'echo','recharge'],equipped:'cross',charge:25}));
+storage.set(t.key,JSON.stringify({...rich,legacy:undefined,unlocked:[...rich.unlocked,'echo','recharge'],equipped:'cross',charge:25}));
 const migrated=t.load();assert.equal(migrated.xp,10000);assert.equal(migrated.equipped,'cross');
 assert.deepEqual(Array.from(migrated.unlocked),rich.unlocked);
-assert.equal(t.stats(migrated).points,t.stats({...rich,unlocked:[...rich.unlocked,'echo','recharge']}).points+2);
+assert.equal(t.stats(migrated).points,t.level(rich.xp)-1-rich.unlocked.length);
 const grid=Array.from({length:49},(_,i)=>({x:(i%7)*54,y:Math.floor(i/7)*54}));
 for(const [id,expected] of [['wave',[24,23,25]],['cross',[24,23,25,31,30,32]],['nova',[24,17,23,25,31,16,18,30,32]],['line',[24,23,25,17,31,16,18,30,32,22,26,15,19,29,33]]]){
  assert.deepEqual(Array.from(t.targets(grid,new Set(),24,{power:id})),expected);
@@ -271,7 +271,7 @@ const proc=g.context.LittlePop.procedural;
 let seed=24711;
 const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
 const signatures2=new Set(),kinds=new Set();
-for(const completed of [0,11,26,51,101,201,999]){
+for(const completed of [0,16,40,85,160,300,999]){
  const [min,max]=proc.limits(completed);
  for(let i=0;i<180;i++){
   const shape=proc.generate(completed,rand),n=shape.rows.join('').replace(/0/g,'').length;
@@ -282,10 +282,10 @@ for(const completed of [0,11,26,51,101,201,999]){
  }
 }
 assert.equal(kinds.size,8);assert.ok(signatures2.size>1100);
-assert.equal(proc.target(201,()=>.99999),1000);
-assert.equal(proc.target(201,()=>0),20);
+assert.equal(proc.target(300,()=>.99999),1000);
+assert.equal(proc.target(300,()=>0),20);
 assert.equal(proc.validate({kind:'ring',rows:['11111','xx000']}),null);
-const huge=JSON.parse(JSON.stringify(proc.generate(201,()=>.99999)));assert.equal(huge.rows.join('').replace(/0/g,'').length,1000);
+const huge=JSON.parse(JSON.stringify(proc.generate(300,()=>.99999)));assert.equal(huge.rows.join('').replace(/0/g,'').length,1000);
 const beforeHuge={...baseline,round:202,event:null,generated:huge,layout:19,popped:[],gold:[],diamond:[],explosive:[],zoom:1};
 storage.set('little-pop.v1',JSON.stringify(beforeHuge));storage.delete(t.key);g=makeGame(null,true);
 assert.equal(g.el('count').textContent,'0 / 1000');assert.deepEqual(g.state().generated,huge);
@@ -324,8 +324,8 @@ assert.equal(t.plan(sparse,new Set(),new Set(),0,{power:'nova'}).direct.length,4
 // Conditions du dernier pouvoir et continuité de la sauvegarde V0.8.2.
 const early={...rich,xp:1000,unlocked:['wave','cross','nova'],equipped:'nova'};
 assert.equal(t.canUnlock(early,'line'),false);
-assert.equal(t.canUnlock({...early,xp:t.threshold(8)},'line'),true);
-const previousTree={...rich,xp:1000,unlocked:['wave','cross','line'],equipped:'line'};
+assert.equal(t.canUnlock({...early,xp:t.threshold(18)},'line'),true);
+const previousTree={...rich,legacy:undefined,xp:1000,unlocked:['wave','cross','line'],equipped:'line'};
 storage.set(t.key,JSON.stringify(previousTree));
 assert.equal(t.load().equipped,'line');assert.deepEqual(Array.from(t.load().unlocked),previousTree.unlocked);
 
@@ -399,3 +399,64 @@ g.el('life').checked=false;g.el('life').onchange();
 let disabledRipples=0;g.context.LittlePop.effects.idleTransform=()=>{disabledRipples++};
 g.click(15);g.advance(80);assert.equal(disabledRipples,0);assert.equal(g.state().money,2);
 console.log('OK : 4 mosaïques, skins acquis uniquement, couleur stable, raretés, réaction limitée sans pop supplémentaire.');
+
+// V0.8.7 : progression connue, fragments exclusifs, statistiques sans double gain.
+const progressBase={...baselinePower,ownedSkins:['classic'],skin:'classic',stats:null,fragments:null,event:null,pattern:null,generated:null,layout:0,round:7,popped:[],money:0,gold:[0],diamond:[1],explosive:[],zoom:1};
+storage.set('little-pop.v1',JSON.stringify(progressBase));
+storage.set(t.key,JSON.stringify({...rich,xp:1000,equipped:null,disabled:['bonus1']}));
+storage.delete(t.oldKey);
+g=makeGame();
+const p87=g.context.LittlePop.progress,cat87=g.context.LittlePop.catalog;
+assert.equal(p87.chance,.0035);assert.equal(g.state().stats.pops,1000);assert.equal(g.state().stats.boards,6);
+assert.equal(g.state().stats.coins,0);
+const blocked=g.state();blocked.money=100000;
+assert.equal(cat87.buyOrEquip(blocked,'skin','aurora').ok,false);
+assert.equal(blocked.money,100000);
+vm.runInContext('Math.random=()=>0',g.context);
+g.click(0);g.click(1);assert.equal(g.state().stats.gold,1);assert.equal(g.state().stats.diamond,1);assert.equal(g.state().stats.fragments,0);
+for(let i=2;i<7;i++)g.click(i);
+let current=g.state();
+assert.equal(current.fragments.aurora,5);assert.ok(current.ownedSkins.includes('aurora'));assert.equal(current.skin,'classic');
+assert.equal(current.stats.fragments,5);assert.equal(current.stats.coins,65);assert.equal(current.stats.pops,1007);assert.equal(current.stats.clicks,7);
+g.click(6);assert.deepEqual(g.state(),current);
+assert.ok(g.el('fragment-toast').textContent.includes('débloqué'));
+g=makeGame();assert.deepEqual(g.state(),current);
+g.el('shop-open').onclick();g.el('tab-fragment').onclick();
+cards=g.el('shop-items').children;assert.equal(cards.length,3);assert.equal(cards[0].children.at(-1).disabled,false);assert.equal(cards[1].children.at(-1).disabled,true);
+cards[0].children.at(-1).onclick();assert.equal(g.state().skin,'aurora');assert.equal(g.state().money,65);
+g.el('shop-close').onclick();
+g.el('settings-open').onclick();g.el('stats-open').onclick();assert.equal(g.el('stats-dialog').open,true);assert.equal(g.el('stats-gold').textContent,'1');assert.equal(g.el('stats-coins').textContent,'65');g.el('stats-close').onclick();
+vm.runInContext('Math.random=()=>0',g.context);
+for(let i=7;i<36;i++)g.click(i);
+current=g.state();assert.equal(current.stats.fragments,34);assert.equal(current.stats.pops,1036);assert.equal(current.stats.boards,7);assert.equal(current.stats.maxBoard,36);assert.equal(current.stats.maxChain,1);
+assert.deepEqual(current.fragments,{aurora:5,candy:10,sunset:19});assert.ok(!current.ownedSkins.includes('sunset'));
+g=makeGame();assert.equal(g.state().stats.boards,7);assert.equal(g.state().round,8);assert.equal(g.state().stats.fragments,34);
+// Test de seuil exact et de chaîne : les récompenses ne sont comptées qu'une fois.
+const dummy={ownedSkins:['classic'],fragments:p87.cleanFragments(null,['classic']),stats:p87.cleanStats(null)};
+assert.equal(p87.collect(dummy,()=>.0035),null);assert.ok(p87.collect(dummy,()=>.00349));
+storage.set('little-pop.v1',JSON.stringify({...progressBase,round:1,gold:[],diamond:[],stats:null,explosive:[7]}));
+storage.set(t.key,JSON.stringify({...rich,equipped:null,disabled:['bonus1']}));
+g=makeGame();g.click(7);assert.equal(g.state().stats.explosive,1);assert.equal(g.state().stats.maxChain,9);assert.equal(g.state().stats.coins,9);
+console.log('OK : fragments exclusifs, équipement gratuit, progression connue, statistiques, chaînes, fin de planche et rechargement sans doublon.');
+
+// V0.8.8 : paliers réels, coûts croissants, anciens achats non pénalisés.
+const freshTree={xp:0,unlocked:[],legacy:[],disabled:[],equipped:null};
+const milestone=[['wave',2,100,1],['cross',5,700,2],['nova',10,2700,3],['line',18,8500,5]];
+for(const [id,level,xp,price] of milestone){
+ assert.equal(t.threshold(level),xp);assert.equal(t.cost(freshTree,id),price);
+ freshTree.xp=xp-1;assert.equal(t.canUnlock(freshTree,id),false);
+ freshTree.xp=xp;assert.equal(t.unlock(freshTree,id),true);
+}
+for(const id of ['gold1','diamond1','bonus1'])assert.equal(t.unlock(freshTree,id),true);
+assert.equal(t.stats(freshTree).points,0);
+const previous={version:2,xp:450,unlocked:['wave','cross','nova'],equipped:'nova',disabled:[]};
+storage.delete(t.oldKey);storage.set(t.key,JSON.stringify(previous));
+const grandfather=t.load();assert.equal(grandfather.equipped,'nova');assert.equal(t.stats(grandfather).points,0);
+t.reset(grandfather);assert.equal(t.stats(grandfather).points,3);
+for(const id of previous.unlocked){assert.equal(t.cost(grandfather,id),1);assert.equal(t.unlock(grandfather,id),true)}
+assert.equal(t.stats(grandfather).points,0);
+const p88=g.context.LittlePop.progress,finalFragmentState={...current,fragments:{...current.fragments},ownedSkins:[...current.ownedSkins],stats:{...current.stats}};
+assert.equal(p88.collect(finalFragmentState,()=>0).unlocked,true);
+assert.equal(finalFragmentState.stats.fragments,35);assert.equal(p88.collect(finalFragmentState,()=>0),null);
+assert.equal(proc.limits(299)[1],450);assert.equal(proc.limits(300)[1],1000);
+console.log('OK : seuils de niveau, coûts cumulés, 17 points au niveau 18, anciens droits conservés après redistribution, 35 fragments et planches progressive.');

@@ -33,28 +33,32 @@ LittlePop.shop=(()=>{
       $('tab-skin').setAttribute('aria-pressed',String(type==='skin'));
       $('tab-effect').setAttribute('aria-pressed',String(type==='effect'));
       $('tab-sound').setAttribute('aria-pressed',String(type==='sound'));
-      $('shop-hint').textContent=type==='sound'?'Clique sur une bulle pour écouter gratuitement le son.':'Clique sur une bulle pour essayer son effet. Les essais sont gratuits.';
-      const owned=catalog.owned(state,type),equipped=catalog.equipped(state,type);
-      for(const item of catalog.items(type)){
+      $('tab-fragment').setAttribute('aria-pressed',String(type==='fragment'));
+      $('shop-hint').textContent=type==='fragment'?'De rares bulles normales contiennent un fragment. Les skins se débloquent automatiquement, sans achat.':type==='sound'?'Clique sur une bulle pour écouter gratuitement le son.':'Clique sur une bulle pour essayer son effet. Les essais sont gratuits.';
+      const category=type==='fragment'?'skin':type;
+      const owned=catalog.owned(state,category),equipped=catalog.equipped(state,category);
+      const products=type==='fragment'?catalog.fragmentSkins:catalog.items(type).filter(item=>!item.fragments);
+      for(const item of products){
         const card=document.createElement('article');card.className='shop-card'+(equipped===item.id?' equipped':'');
         const button=document.createElement('button');button.type='button';button.className='shop-preview';
         button.setAttribute('aria-label',(type==='sound'?'Écouter ':'Essayer ')+item.name);
         const canvas=document.createElement('canvas');canvas.width=96;canvas.height=72;
         canvas.setAttribute('aria-hidden','true');button.append(canvas);
-        button.onclick=preview(canvas,item,type);
+        button.onclick=preview(canvas,item,category);
         const name=document.createElement('h3');name.textContent=item.name;
         const price=document.createElement('span');price.className='price';
-        price.textContent=equipped===item.id?'Équipé':owned.includes(item.id)?'Possédé':format(item.price)+' pièces';
+        price.textContent=equipped===item.id?'Équipé':owned.includes(item.id)?'Possédé':item.fragments?(state.fragments[item.id]||0)+' / '+item.fragments+' fragments':format(item.price)+' pièces';
         const buy=document.createElement('button');buy.type='button';buy.className='buy';buy.dataset.item=item.id;
         buy.textContent=equipped===item.id?'Équipé':owned.includes(item.id)?'Équiper':'Acheter et équiper';
         if(equipped===item.id)buy.disabled=true;
+        else if(!owned.includes(item.id)&&item.fragments){buy.disabled=true;buy.classList.add('unaffordable');buy.textContent='À découvrir'}
         else if(!owned.includes(item.id)&&state.money<item.price){buy.disabled=true;buy.classList.add('unaffordable');buy.textContent='Pièces insuffisantes'}
         buy.onclick=()=>{
-          const result=catalog.buyOrEquip(state,type,item.id);
+          const result=catalog.buyOrEquip(state,category,item.id);
           if(result.ok){onChange();msg.textContent=item.name+' équipé !';render();items.querySelector('[data-item="'+item.id+'"]')?.closest('article')?.querySelector('.shop-preview')?.focus()}
           else msg.textContent=result.reason;
         };
-        card.append(button,name);if(type==='sound'){const detail=document.createElement('span');detail.className='sound-description';detail.textContent=item.description;card.append(detail)}card.append(price,buy);items.append(card);
+        card.append(button,name);if(type==='sound'){const detail=document.createElement('span');detail.className='sound-description';detail.textContent=item.description;card.append(detail)}card.append(price);if(item.fragments){const bar=document.createElement('progress');bar.className='fragment-progress';bar.max=item.fragments;bar.value=state.fragments[item.id]||0;bar.setAttribute('aria-label','Fragments de '+item.name);card.append(bar)}card.append(buy);items.append(card);
       }
     }
     function select(category){type=category;msg.textContent='';render()}
@@ -64,6 +68,7 @@ LittlePop.shop=(()=>{
     $('tab-skin').onclick=()=>select('skin');
     $('tab-effect').onclick=()=>select('effect');
     $('tab-sound').onclick=()=>select('sound');
+    $('tab-fragment').onclick=()=>select('fragment');
     dialog.addEventListener('close',()=>{stopPreviews();$('shop-open').focus()});
     dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});
     return {isOpen:()=>dialog.open};

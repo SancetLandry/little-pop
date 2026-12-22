@@ -7,19 +7,20 @@
   <meta name="description" content="PopIt!, un petit jeu de bulles sans pression.">
   <title>PopIt!</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=086">
-  <script defer src="js/boards.js?v=086"></script>
-  <script defer src="js/catalog.js?v=086"></script>
-  <script defer src="js/procedural.js?v=086"></script>
-  <script defer src="js/surprises.js?v=086"></script>
-  <script defer src="js/save.js?v=086"></script>
-  <script defer src="js/sprites.js?v=086"></script>
-  <script defer src="js/effects.js?v=086"></script>
-  <script defer src="js/audio.js?v=086"></script>
-  <script defer src="js/shop.js?v=086"></script>
-  <script defer src="js/talents.js?v=086"></script>
-  <script defer src="js/talent-ui.js?v=086"></script>
-  <script defer src="js/game.js?v=086"></script>
+  <link rel="stylesheet" href="style.css?v=088">
+  <script defer src="js/boards.js?v=088"></script>
+  <script defer src="js/catalog.js?v=088"></script>
+  <script defer src="js/progress.js?v=088"></script>
+  <script defer src="js/procedural.js?v=088"></script>
+  <script defer src="js/surprises.js?v=088"></script>
+  <script defer src="js/save.js?v=088"></script>
+  <script defer src="js/sprites.js?v=088"></script>
+  <script defer src="js/effects.js?v=088"></script>
+  <script defer src="js/audio.js?v=088"></script>
+  <script defer src="js/shop.js?v=088"></script>
+  <script defer src="js/talents.js?v=088"></script>
+  <script defer src="js/talent-ui.js?v=088"></script>
+  <script defer src="js/game.js?v=088"></script>
 </head>
 <body>
   <main class="game" id="game">
@@ -53,6 +54,7 @@
         <div class="board-meta"><span id="round">PLANCHE N° 01</span><span class="meta-dot" aria-hidden="true">·</span><span id="count">0 / 36</span><span id="power-status" hidden></span></div>
       </div>
       <div class="canvas-wrap">
+        <div id="fragment-toast" role="status" hidden></div>
         <canvas id="board" aria-label="Planche de bulles. Cliquez sur les bulles pour les éclater." tabindex="0"></canvas>
       </div>
       <div class="toolbar">
@@ -74,8 +76,27 @@
       <label class="setting-row"><span><strong>Bulles vivantes</strong><small>Des mouvements aléatoires sur la planche.</small></span><input id="life" type="checkbox" checked role="switch"></label>
       <label class="setting-row"><span><strong>Sons de pop</strong><small>Active ou coupe les sons du jeu.</small></span><input id="sound-enabled" type="checkbox" checked role="switch"></label>
       <label class="setting-row volume-row"><span><strong>Volume</strong><small id="volume-value">65%</small></span><input id="volume" type="range" min="0" max="100" step="5" value="65" aria-label="Volume des sons"></label>
+      <button id="stats-open" class="zen-option stats-option" type="button" aria-haspopup="dialog"><span><strong>Statistiques</strong><small>Ton parcours et tes découvertes.</small></span><span aria-hidden="true">↗</span></button>
       <button id="zen" class="zen-option" type="button" aria-pressed="false"><span><strong>Mode Zen</strong><small>Jouer sans compteur ni interface.</small></span><span aria-hidden="true">↗</span></button>
     </div>
+  </dialog>
+  <dialog id="stats-dialog" class="stats-dialog" aria-labelledby="stats-title">
+    <div class="settings-head"><h2 id="stats-title">Statistiques</h2><button id="stats-close" class="close-button icon-button" type="button" aria-label="Fermer les statistiques">×</button></div>
+    <dl class="stats-grid">
+      <div><dt>Bulles éclatées</dt><dd id="stats-pops">0</dd></div>
+      <div><dt>Planches terminées</dt><dd id="stats-boards">0</dd></div>
+      <div><dt>Pièces gagnées</dt><dd id="stats-coins">0</dd></div>
+      <div><dt>Bulles dorées</dt><dd id="stats-gold">0</dd></div>
+      <div><dt>Diamants</dt><dd id="stats-diamond">0</dd></div>
+      <div><dt>Bulles explosives</dt><dd id="stats-explosive">0</dd></div>
+      <div><dt>Fragments trouvés</dt><dd id="stats-fragments">0</dd></div>
+      <div><dt>Skins débloqués</dt><dd id="stats-skins">0</dd></div>
+      <div><dt>Clics réussis</dt><dd id="stats-clicks">0</dd></div>
+      <div><dt>Plus grand combo</dt><dd id="stats-maxChain">0</dd></div>
+      <div><dt>Plus grande planche terminée</dt><dd id="stats-maxBoard">0</dd></div>
+      <div><dt>Planches spéciales terminées</dt><dd id="stats-specialBoards">0</dd></div>
+    </dl>
+    <p class="stats-note">Les pops connus et les planches terminées sont repris de ta progression. Les autres compteurs commencent à la V0.8.7.</p>
   </dialog>
   <dialog id="talents-dialog" class="talents-dialog" aria-labelledby="talents-title">
     <div class="talents-header">
@@ -86,7 +107,7 @@
       <div class="talent-level-info"><strong id="talent-level">Niv. 1</strong><progress id="talent-progress" value="0" max="100"></progress><small id="talent-xp">0 / 100 XP</small></div>
       <div class="talent-point-box"><span><span aria-hidden="true">◆</span> <strong id="talent-points">0</strong></span><small>Points disponibles</small></div>
     </div>
-    <p class="talent-hint">1 bulle = 1 XP. Chaque niveau rapporte 1 point. Équipe un seul pouvoir : il agit à chaque clic, sans recharge.</p>
+    <p class="talent-hint">1 bulle = 1 XP. Chaque niveau rapporte 1 point. Les talents avancés demandent plus de points et un niveau minimum. Équipe un seul pouvoir : il agit à chaque clic, sans recharge.</p>
     <div id="talent-tree" class="talent-tree"></div>
     <div class="talent-details">
       <div><h3 id="talent-selected">Bande</h3><p id="talent-effect"></p><small id="talent-prereq"></small></div>
@@ -104,6 +125,7 @@
         <button type="button" id="tab-skin" aria-pressed="true">Skins</button>
         <button type="button" id="tab-effect" aria-pressed="false">Effets de pop</button>
         <button type="button" id="tab-sound" aria-pressed="false">Sons</button>
+        <button type="button" id="tab-fragment" aria-pressed="false">Fragments</button>
       </div>
       <div class="shop-balance"><span class="coin-mini" aria-hidden="true">◈</span> <span id="shop-money">0</span></div>
     </div>

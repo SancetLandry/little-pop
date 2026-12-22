@@ -1,7 +1,7 @@
 /* Formes procédurales : masques sauvegardés, nombre exact de bulles, sans dépendance. */
 'use strict';
 LittlePop.procedural=(()=>{
-  const tiers=[[0,25,50],[11,40,100],[26,70,150],[51,100,250],[101,150,500],[201,200,1000]];
+  const tiers=[[0,25,50],[16,40,90],[40,60,140],[85,90,220],[160,130,450],[300,200,1000]];
   const kinds=[
     {id:'ellipse',name:'Le galet'},
     {id:'diamond',name:'Le losange'},

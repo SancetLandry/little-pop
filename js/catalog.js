@@ -4,26 +4,29 @@ LittlePop.catalog = (() => {
   const skins=[
     {id:'classic',name:'Classique',price:0,colors:null,description:'Les six couleurs de planches d’origine.'},
     {id:'strawberry',name:'Fraise',price:150,colors:['#a53260','#ed668a','#ff97ad','#fff1d9']},
-    {id:'lemon',name:'Citron',price:250,colors:['#b58523','#f4c34e','#ffe17f','#fff8ce']},
-    {id:'mint',name:'Menthe',price:400,colors:['#39845b','#63c88c','#a5eeb0','#efffd9']},
-    {id:'galaxy',name:'Galaxie',price:800,colors:['#503681','#9272cf','#b19ae6','#fff1ff']},
-    {id:'lava',name:'Lave',price:1250,colors:['#aa4528','#f27b46','#ffaf50','#fff1ab']}
+    {id:'lemon',name:'Citron',price:350,colors:['#b58523','#f4c34e','#ffe17f','#fff8ce']},
+    {id:'mint',name:'Menthe',price:800,colors:['#39845b','#63c88c','#a5eeb0','#efffd9']},
+    {id:'galaxy',name:'Galaxie',price:2200,colors:['#503681','#9272cf','#b19ae6','#fff1ff']},
+    {id:'lava',name:'Lave',price:5000,colors:['#aa4528','#f27b46','#ffaf50','#fff1ab']},
+    {id:'aurora',name:'Aurore boréale',fragments:5,colors:['#356a86','#3fc5b2','#8cebbd','#eaffea']},
+    {id:'candy',name:'Bonbon néon',fragments:10,colors:['#872d91','#ed53c9','#ff9ce2','#fff0ff']},
+    {id:'sunset',name:'Crépuscule',fragments:20,colors:['#9b3b78','#f46b83','#ffc27d','#fff3bd']}
   ];
   const effects=[
     {id:'classic',name:'Onde classique',price:0,description:'Le pop d’origine.'},
     {id:'sparkles',name:'Étincelles',price:250,description:'Petites étoiles dorées.'},
-    {id:'hearts',name:'Petits cœurs',price:500,description:'Une pluie de cœurs roses.'},
-    {id:'confetti',name:'Confettis',price:750,description:'Des pixels multicolores.'},
-    {id:'cosmic',name:'Onde cosmique',price:1000,description:'Une onde violette et des étoiles.'},
-    {id:'lightning',name:'Éclair',price:1500,description:'Des minuscules éclairs dorés.'}
+    {id:'hearts',name:'Petits cœurs',price:900,description:'Une pluie de cœurs roses.'},
+    {id:'confetti',name:'Confettis',price:1600,description:'Des pixels multicolores.'},
+    {id:'cosmic',name:'Onde cosmique',price:3500,description:'Une onde violette et des étoiles.'},
+    {id:'lightning',name:'Éclair',price:7500,description:'Des minuscules éclairs dorés.'}
   ];
   const sounds=[
     {id:'classic',name:'Pop classique',price:0,description:'Un plop doux et rond.'},
     {id:'soap',name:'Bulle de savon',price:150,description:'Un éclat léger et aérien.'},
-    {id:'paper',name:'Papier bulle',price:300,description:'Un petit claquement sec.'},
-    {id:'silicone',name:'Silicone',price:450,description:'Un pop mat et tactile.'},
-    {id:'jelly',name:'Gelée',price:650,description:'Un ploc moelleux et rebondi.'},
-    {id:'cork',name:'Bouchon',price:900,description:'Un plop boisé et doux.'}
+    {id:'paper',name:'Papier bulle',price:400,description:'Un petit claquement sec.'},
+    {id:'silicone',name:'Silicone',price:900,description:'Un pop mat et tactile.'},
+    {id:'jelly',name:'Gelée',price:1800,description:'Un ploc moelleux et rebondi.'},
+    {id:'cork',name:'Bouchon',price:4000,description:'Un plop boisé et doux.'}
   ];
   const diamondColors=['#32658f','#62cfe5','#a6f1f8','#f4ffff'];
   const explosiveColors=['#a74342','#ec775c','#ffab79','#fff0ad'];
@@ -67,11 +70,12 @@ LittlePop.catalog = (() => {
     if(!item)return {ok:false,reason:'Objet inconnu.'};
     const collection=owned(state,type);
     if(!collection.includes(id)){
+      if(item.fragments)return {ok:false,reason:'Ce skin se débloque uniquement avec des fragments.'};
       if(state.money<item.price)return {ok:false,reason:'Pas assez de pièces.'};
       state.money-=item.price;collection.push(id);
     }
     if(type==='skin')state.skin=id;else if(type==='effect')state.effect=id;else state.sound=id;
     return {ok:true};
   }
-  return {skins,effects,sounds,goldColors,diamondColors,explosiveColors,goldChance,goldReward,diamondChance,diamondReward,explosiveChance,get,items,freshSpecials,chain,owned,equipped,buyOrEquip};
+  return {skins,fragmentSkins:skins.filter(s=>s.fragments),effects,sounds,goldColors,diamondColors,explosiveColors,goldChance,goldReward,diamondChance,diamondReward,explosiveChance,get,items,freshSpecials,chain,owned,equipped,buyOrEquip};
 })();

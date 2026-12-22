@@ -5,7 +5,7 @@
   const $=id=>{if(!dom.has(id))dom.set(id,document.getElementById(id));return dom.get(id)};
   const setText=(el,value)=>{const label=String(value);if(el.textContent!==label)el.textContent=label};
   const c=$('board'),ctx=c.getContext('2d');
-  const {boards,save,sprites,catalog,audio,talents,surprises,procedural,effects:fx}=LittlePop;
+  const {boards,save,sprites,catalog,audio,talents,surprises,procedural,progress,effects:fx}=LittlePop;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state=save.load(reduced);
   const talentState=talents.load();let talentUI=null;
@@ -13,6 +13,8 @@
   const popped=new Set(state.popped);
   let gold=new Set(state.gold),diamond=new Set(state.diamond),explosive=new Set(state.explosive);
   let cells=surprises.cellsFor(state.layout,state.event,state.generated),w=1,h=1,z=state.zoom,x=0,y=0;
+  progress.reconcile(state,talentState.xp,state.round-1+(popped.size===cells.length?1:0));
+  let fragmentTimer=0;
   let down=null,drag=false,complete=null,born=null,raf=0,shakeAt=-1000,effects=[],idles=new Map(),idleTimer=0;
   let keyboardIndex=-1,hoverPoint=null,preview=null,previewKey='',previewAt=0,aimKey='',revision=0;
   let boardLayout=surprises.layoutFor(state.layout,state.event,state.generated),fitScale=1,visible=[],viewKey='';
@@ -211,7 +213,7 @@
     const key=aimSignature(i,bonus);
     const {activated,chain}=key===aimKey&&preview?preview:talents.plan(cells,popped,explosive,i,bonus,boards.step);
     if(!chain.length)return;
-    talentState.xp+=chain.length;
+    talentState.xp+=chain.length;progress.recordClick(state,chain.length);
     shakeAt=now;
     let soundSpecial='normal';
     let lastDelay=0;
@@ -224,12 +226,18 @@
       const reward=special==='gold'?catalog.goldReward:special==='diamond'?catalog.diamondReward:special==='normal'?talents.normalReward(talentState,bonus.fortune):1;
       const colors=special==='gold'?catalog.goldColors:special==='diamond'?catalog.diamondColors:special==='explosive'?catalog.explosiveColors:colorList[index];
       effects.push({...cells[index],time:now+delay,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
-      state.money+=reward;
+      state.money+=reward;progress.recordPop(state,special,reward);
+      if(special==='normal'){const found=progress.collect(state);if(found)showFragment(found)}
     }
     rippleNeighbors(chain,now,activated);
     audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial,stagger:activated?.042:.018});
-    if(popped.size===cells.length){complete=now+lastDelay;audio.finish({volume:state.volume,muted:state.muted,delay:lastDelay});}
+    if(popped.size===cells.length){progress.recordBoard(state,cells.length);complete=now+lastDelay;audio.finish({volume:state.volume,muted:state.muted,delay:lastDelay});}
     revision++;refreshPreview();persist();updateHUD();requestDraw();return true;
+  }
+  function showFragment(found){
+    const toast=$('fragment-toast');
+    setText(toast,found.unlocked?'Skin débloqué : '+found.item.name+' !':'◆ Fragment de '+found.item.name+' · '+found.collected+'/'+found.item.fragments);
+    toast.hidden=false;clearTimeout(fragmentTimer);fragmentTimer=setTimeout(()=>{toast.hidden=true},2800);
   }
   function updatePowerStatus(){
     const status=$('power-status'),bonus=talents.bonuses(talentState);
@@ -338,6 +346,18 @@
     const r=settingsDialog.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeSettings();
   });
+  const statsDialog=$('stats-dialog');
+  function openStats(){
+    closeSettings();
+    const fmt=n=>n.toLocaleString('fr-FR');
+    for(const [key,value] of Object.entries(state.stats))setText($('stats-'+key),fmt(value));
+    setText($('stats-skins'),state.ownedSkins.length+' / '+catalog.skins.length);
+    statsDialog.showModal();
+  }
+  $('stats-open').onclick=openStats;
+  $('stats-close').onclick=()=>statsDialog.close();
+  statsDialog.addEventListener('close',()=>settingsOpen.focus());
+  statsDialog.addEventListener('click',e=>{if(e.target===statsDialog){const r=statsDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)statsDialog.close()}});
   $('zen').onclick=()=>{setZen(true);closeSettings();$('zen-exit').focus()};
   $('zen-exit').onclick=()=>setZen(false);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zen)setZen(false)});

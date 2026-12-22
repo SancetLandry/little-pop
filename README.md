@@ -1,6 +1,21 @@
-# PopIt! — v0.8.6
+# PopIt! — v0.8.8
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8.8 — Progression plus durable
+
+- XP et gains par bulle inchangés. Bande : niveau 2 (100 XP), 1 point ; Rectangle : niveau 5 (700 XP), 2 points ; Carré : niveau 10 (2 700 XP), 3 points ; Grande bande : niveau 18 (8 500 XP), 5 points. Fortune : niveaux 3, 7, 12, coût 1, 2 et 3 points. Arbre complet : 17 points, niveau 18 minimum en partant de zéro.
+- Les talents acquis avant cette version gardent leurs droits et leur coût d'origine, y compris après redistribution. Les achats cosmétiques précédents et l'argent sont conservés.
+- Premiers cosmétiques accessibles (150–250 pièces), prix nettement plus progressifs pour les suivants (jusqu'à 7 500 pièces). Fragments : 5, 10 puis 20 à 0,35 % de chance par bulle normale, soit environ 10 000 bulles normales pour tous les skins exclusifs en moyenne (variable).
+- Paliers procéduraux : 0–15 planches, 25–50 bulles ; 16–39 : 40–90 ; 40–84 : 60–140 ; 85–159 : 90–220 ; 160–299 : 130–450 ; 300+ : 200–1 000. Surprises et petites respirations conservées. La planche en cours ne change pas.
+- Inclut les nouveautés V0.8.7 (fragments et statistiques). Aucun ralentissement artificiel, minuteur ou cooldown.
+
+## V0.8.7 — Fragments et statistiques
+
+- Chaque bulle normale éclatée, y compris via un pouvoir, a 0,35 % de chance de donner un fragment. Aucun changement de gains ni de types de bulles. Aurore boréale (4 fragments), Bonbon néon (7), Crépuscule (10) se débloquent successivement et gratuitement, puis les drops s'arrêtent. Consultation et équipement dans Boutique → Fragments ; les skins acquis rejoignent aussi le pool des mosaïques.
+- Options → Statistiques : bulles éclatées, planches terminées, pièces gagnées, or, diamant, explosives, fragments, skins, clics réussis, meilleur combo, plus grande planche terminée et planches spéciales terminées.
+- Les pops connus sont repris de l'XP enregistrée et les planches du numéro de planche. Les autres compteurs commencent à cette version, faute d'historique. Une chaîne ou une planche terminée n'est comptée qu'une fois, même après rechargement.
+- Sauvegarde V3 : nouveaux champs `fragments` et `stats`. Attention : un retour à une ancienne version puis une sauvegarde dans celle-ci peut supprimer ces nouvelles données et skins, inconnus des anciennes versions. Exporter sa sauvegarde locale avant un retour en arrière si nécessaire.
 
 ## V0.8.6 — Mosaïques et petites surprises
 
@@ -82,7 +97,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.8.6. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.6 - mosaïques et surprises`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.8. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.8 - progression et collections`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 
