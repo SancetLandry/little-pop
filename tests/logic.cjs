@@ -169,7 +169,7 @@ g.context.LittlePop.audio.play('classic',{muted:true});assert.equal(starts,4);
 g.context.LittlePop.audio.play('paper',{volume:.4});assert.equal(starts,5);
 console.log('OK : déclenchement audio, limitation des voix en chaîne et mute.');
 
-// V0.8 : migration XP / remboursement, pouvoirs équipables, recharge manuelle.
+// V0.8.2 : migration XP / remboursement, pouvoirs équipables permanents.
 const t=g.context.LittlePop.talents,ts=()=>JSON.parse(storage.get(t.key));
 storage.delete(t.key);storage.set(t.oldKey,JSON.stringify({version:1,xp:450,unlocked:['slide1','double1','gold1'],disabled:[],bonusCarry:0}));
 const baselinePower=g.state();Object.assign(baselinePower,{layout:0,event:null,generated:null,popped:[],gold:[],diamond:[],explosive:[],zoom:1,money:0,round:1});
@@ -183,44 +183,53 @@ function coord(i){
  const sc=Math.min(s.event==='giant'?2.8:1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
  return {clientX:650+p.x*sc,clientY:330+p.y*sc};
 }
-g.click(0);g.emit('pointermove',coord(5));g.advance(500);assert.equal(ts().charge,1);assert.equal(g.state().money,1);
-g.click(0);assert.equal(ts().charge,1);
-for(let i=1;i<25;i++)g.click(i);
-assert.equal(ts().charge,25);assert.equal(g.state().money,25);assert.ok(g.el('power-status').textContent.includes('Prêt'));
-g=makeGame();assert.equal(ts().charge,25);
-g.click(28);assert.equal(g.state().money,28);assert.equal(ts().charge,0);assert.equal(ts().xp,478);
-g.click(28);assert.equal(g.state().money,28);assert.equal(ts().charge,0);
-assert.equal(JSON.parse(storage.get(t.oldKey)).xp,478);
+g.click(0);g.emit('pointermove',coord(5));g.advance(500);assert.equal(g.state().money,2);
+g.click(0);assert.equal(g.state().money,2);
+g.click(8);assert.equal(g.state().money,5);assert.equal(ts().xp,455);
+g=makeGame();assert.equal(ts().equipped,'wave');
+g.click(20);assert.equal(g.state().money,8);assert.equal(ts().xp,458);
+assert.equal(JSON.parse(storage.get(t.oldKey)).xp,458);
 const rich={version:2,xp:10000,unlocked:[],disabled:[],equipped:null,charge:0,bonusCarry:0};
 assert.equal(t.unlock(rich,'cross'),false);for(const n of t.nodes)assert.equal(t.unlock(rich,n.id),true);
-assert.equal(t.bonuses(rich).power,'line');assert.equal(t.bonuses(rich).need,20);assert.equal(t.bonuses(rich).echo,true);
+assert.equal(t.bonuses(rich).power,'line');
 assert.equal(t.bonuses(rich).goldChance,.011);assert.equal(t.bonuses(rich).diamondChance,.0017);
 assert.equal(Array.from({length:20},()=>t.normalReward(rich)).reduce((a,b)=>a+b),21);
 t.toggle(rich,'nova');assert.equal(t.bonuses(rich).power,'nova');t.toggle(rich,'nova');assert.equal(t.bonuses(rich).power,null);
-t.toggle(rich,'echo');assert.equal(t.bonuses(rich).echo,false);assert.equal(t.bonuses(rich).need,25);t.toggle(rich,'echo');
-for(const [id,n] of [['wave',3],['cross',5],['nova',9],['line',7]]){
- const cells=Array.from({length:49},(_,i)=>({x:(i%7)*54,y:Math.floor(i/7)*54}));
- assert.equal(t.targets(cells,new Set(),24,{power:id,echo:false}).length,n);
- assert.equal(t.targets(cells,new Set(),24,{power:id,echo:true}).length,n+2);
+storage.set(t.key,JSON.stringify({...rich,unlocked:[...rich.unlocked,'echo','recharge'],equipped:'cross',charge:25}));
+const migrated=t.load();assert.equal(migrated.xp,10000);assert.equal(migrated.equipped,'cross');
+assert.deepEqual(Array.from(migrated.unlocked),rich.unlocked);
+assert.equal(t.stats(migrated).points,t.stats({...rich,unlocked:[...rich.unlocked,'echo','recharge']}).points+2);
+const grid=Array.from({length:49},(_,i)=>({x:(i%7)*54,y:Math.floor(i/7)*54}));
+for(const [id,expected] of [['wave',[24,23,25]],['cross',[24,17,23,25,31]],['nova',[24,17,23,25,31,16,18,30,32]],['line',[24,23,25,22,26,21,27]]]){
+ assert.deepEqual(Array.from(t.targets(grid,new Set(),24,{power:id})),expected);
+ const popped=new Set(expected.slice(1));
+ const plan=t.plan(grid,popped,new Set(),24,{power:id});
+ assert.deepEqual(Array.from(plan.direct),[24]);assert.equal(plan.footprint.length,expected.length);
+ assert.equal(plan.ready,true);assert.equal(plan.activated,false);
 }
-// The 6x6 board has at most six in a horizontal line. Use a central target.
 for(const [id,n] of [['wave',3],['cross',5],['nova',9],['line',6]]){
  storage.set('little-pop.v1',JSON.stringify(baselinePower));
- storage.set(t.key,JSON.stringify({...rich,equipped:id,disabled:['echo'],charge:25}));g=makeGame();
- g.click(14);assert.equal(g.state().money,n);assert.equal(ts().charge,0);
+ storage.set(t.key,JSON.stringify({...rich,equipped:id,disabled:['bonus1'],charge:0}));g=makeGame();
+ g.click(14);assert.equal(g.state().money,n);
  assert.equal(g.state().popped.length,n);g.advance(300);
  g.emit('pointermove',coord(4));assert.equal(g.state().money,n);
+ const previous=g.state();
+ const c=g.context.LittlePop.surprises.cellsFor(0,null,null);
+ const next=t.plan(c,new Set(previous.popped),new Set(),0,{power:id});
+ g.click(0);assert.equal(g.state().money,n+next.chain.length);
 }
-// Une explosion naturelle ajoute ses voisines mais ne recharge qu'une fois.
 storage.set('little-pop.v1',JSON.stringify({...baselinePower,explosive:[7]}));
-storage.set(t.key,JSON.stringify({...rich,equipped:'wave',disabled:['echo'],charge:0}));g=makeGame();
-g.click(7);assert.equal(g.state().popped.length,9);assert.equal(ts().charge,1);
-// Si la dernière bulle n'a aucune voisine, la charge est gardée entre les planches.
+storage.set(t.key,JSON.stringify({...rich,equipped:'wave',charge:0}));g=makeGame();
+g.click(7);assert.equal(g.state().popped.length,9);
 storage.set('little-pop.v1',JSON.stringify({...baselinePower,popped:Array.from({length:35},(_,i)=>i)}));
-storage.set(t.key,JSON.stringify({...rich,equipped:'wave',disabled:['echo'],charge:25}));g=makeGame();
-g.click(35);assert.equal(ts().charge,25);g.advance(441);assert.equal(ts().charge,25);
-g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().equipped,null);assert.equal(ts().charge,0);
-console.log('OK : XP conservée, points rendus, 4 pouvoirs exclusifs, charge par clic, cascade, Écho, aucune action au maintien, reprise et redistribution.');
+storage.set(t.key,JSON.stringify({...rich,equipped:'wave'}));g=makeGame();
+g.click(35);g.advance(441);assert.equal(ts().equipped,'wave');
+g.el('talents-open').onclick();g.el('talent-action').onclick();assert.equal(ts().equipped,null);g.el('talents-close').onclick();
+const beforeSingle=g.state();const singleton=g.context.LittlePop.surprises.cellsFor(beforeSingle.layout,beforeSingle.event,beforeSingle.generated);
+const singleIndex=singleton.findIndex((_,i)=>!beforeSingle.explosive.includes(i));
+g.click(singleIndex);assert.equal(g.state().popped.length,1);
+g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().equipped,null);
+console.log('OK : XP conservée, points rendus, quatre motifs permanents et exclusifs, aucun effet au maintien, reprise, pop simple et redistribution.');
 
 // V0.6 : tirage exclusif et seuils exacts, planches événementielles et rechargement.
 const sp=g.context.LittlePop.surprises;
@@ -283,28 +292,31 @@ g.advance(441);assert.equal(g.state().round,203);assert.ok(g.state().generated);
 g=makeGame(null,true);assert.ok(g.state().generated);assert.equal(g.state().money,1000);
 console.log('OK : 1260 générations, 8 familles, 1000 bulles réelles, gains exacts, nouvelle planche et rechargement.');
 
-// V0.8.1 : survol = prévision exacte de la cascade, y compris les trous.
+// V0.8.2 : survol = prévision exacte de la cascade et motif fixe même avec des trous.
 for(const power of ['wave','cross','nova','line']){
  const model={...baselinePower,popped:[8,9,13,15,20],explosive:[16],gold:[],diamond:[],money:0};
  storage.set('little-pop.v1',JSON.stringify(model));
- storage.set(t.key,JSON.stringify({...rich,equipped:power,disabled:['echo'],charge:25}));g=makeGame();
- const before=g.state(),beforeCharge=ts().charge;
+ storage.set(t.key,JSON.stringify({...rich,equipped:power,disabled:['bonus1'],charge:0}));g=makeGame();
+ const before=g.state(),beforeXP=ts().xp;
  const c=g.context.LittlePop.surprises.cellsFor(0,null,null);
- const plan=g.context.LittlePop.talents.plan(c,new Set(before.popped),new Set(before.explosive),14,g.context.LittlePop.talents.bonuses(ts()),beforeCharge,54);
- assert.ok(plan.activated);
+ const plan=t.plan(c,new Set(before.popped),new Set(before.explosive),14,t.bonuses(ts()),54);
  g.emit('pointermove',coord(14));g.advance(160);
- assert.ok(g.el('power-status').textContent.includes(plan.chain.length+' cibles'));
- assert.deepEqual(g.state(),before);assert.equal(ts().charge,beforeCharge);
+ assert.ok(g.el('power-status').textContent.includes(plan.chain.length+' cible'));
+ assert.deepEqual(g.state(),before);assert.equal(ts().xp,beforeXP);
  g.click(14);
- assert.deepEqual(g.state().popped,[...before.popped,...plan.chain]);assert.equal(ts().charge,0);
+ assert.deepEqual(g.state().popped,[...before.popped,...plan.chain]);assert.equal(ts().xp,beforeXP+plan.chain.length);
  assert.equal(g.state().money,plan.chain.length);
 }
 const sparse=Array.from({length:25},(_,i)=>({x:(i%5)*54,y:Math.floor(i/5)*54}));
 const holes=new Set([7,11,13,17]);
-const crossPlan=t.plan(sparse,holes,new Set(),12,{power:'cross',need:25,echo:false},25);
-assert.equal(crossPlan.direct.length,5);assert.ok(crossPlan.activated);
+const crossPlan=t.plan(sparse,holes,new Set(),12,{power:'cross'});
+assert.deepEqual(Array.from(crossPlan.direct),[12]);assert.equal(crossPlan.footprint.length,5);assert.equal(crossPlan.activated,false);
+const absent=sparse.filter((_,i)=>!holes.has(i));
+const center=absent.findIndex(p=>p.x===108&&p.y===108);
+assert.deepEqual(Array.from(t.plan(absent,new Set(),new Set(),center,{power:'cross'}).direct),[center]);
+assert.equal(t.plan(sparse,new Set(),new Set(),0,{power:'nova'}).direct.length,4);
 storage.set('little-pop.v1',JSON.stringify({...baselinePower,popped:Array.from({length:35},(_,i)=>i)}));
-storage.set(t.key,JSON.stringify({...rich,equipped:'nova',disabled:['echo'],charge:25}));g=makeGame();
-g.emit('pointermove',coord(35));assert.ok(g.el('power-status').textContent.includes('Zone vide'));g.click(35);assert.equal(ts().charge,25);
-g.emit('pointerleave',{});assert.ok(g.el('power-status').textContent.includes('Prêt'));
-console.log('OK : les quatre zones réelles correspondent au survol, même avec trous / chaines ; aucun gain au survol, charge gardée si zone vide.');
+storage.set(t.key,JSON.stringify({...rich,equipped:'nova',charge:0}));g=makeGame();
+g.emit('pointermove',coord(35));assert.ok(g.el('power-status').textContent.includes('1 cible'));g.click(35);
+g.emit('pointerleave',{});assert.ok(g.el('power-status').textContent.includes('Actif'));
+console.log('OK : aperçu exact des quatre motifs, trous physiques et bulles éclatées, bords, chaînes et aucun gain au survol.');

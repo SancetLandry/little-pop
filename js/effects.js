@@ -90,6 +90,15 @@ LittlePop.effects = (() => {
     const direct=new Set(preview.direct),center=preview.direct[0];
     const visible=p=>Math.abs(p.x*s+x)<w/2+40*s&&Math.abs(p.y*s+y)<h/2+40*s;
     ctx.save();
+    // Les cases manquantes matérialisent le motif sans promettre de pop.
+    const live=new Set(preview.direct.map(i=>cells[i].x+':'+cells[i].y));
+    ctx.save();ctx.globalAlpha=.36*ease;ctx.strokeStyle='#875e13';ctx.lineWidth=1.5;
+    ctx.setLineDash([4,5]);
+    for(const p of preview.footprint){
+      if(!visible(p)||live.has(p.x+':'+p.y))continue;
+      ctx.beginPath();ctx.arc(p.x,p.y,25.4,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
     for(const i of preview.chain){
       const p=cells[i];if(!visible(p))continue;
       const primary=direct.has(i),main=i===center;

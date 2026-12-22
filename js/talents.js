@@ -1,16 +1,14 @@
-/* V0.8 : choix d'un pouvoir, recharge par clics manuels et talents passifs. */
+/* V0.8 : pouvoir permanent, motifs fixes et talents passifs. */
 'use strict';
 LittlePop.talents=(()=>{
   const key='popit.talents.v2',oldKey='popit.talents.v1';
   const branches=[
     {id:'impact',name:'Impact',color:'#bc841f',nodes:[
-      {id:'wave',name:'Onde de choc',effect:'Jusqu’à 3 bulles au total · 25 clics',power:true},
-      {id:'cross',name:'Croix',effect:'Jusqu’à 5 en croix, même avec des trous · 25 clics',power:true},
-      {id:'nova',name:'Nova',effect:'Jusqu’à 9 autour du clic, même avec des trous · 25 clics',power:true}]},
+      {id:'wave',name:'Onde de choc',effect:'3 cases horizontales à chaque clic',power:true},
+      {id:'cross',name:'Croix',effect:'5 cases en croix à chaque clic',power:true},
+      {id:'nova',name:'Nova',effect:'Carré de 3 × 3 cases à chaque clic',power:true}]},
     {id:'mastery',name:'Maîtrise',color:'#368f98',nodes:[
-      {id:'line',name:'Balayage',effect:'Jusqu’à 7 bulles en ligne, même avec des trous · 25 clics',power:true,requires:'cross'},
-      {id:'echo',name:'Écho',effect:'Ajoute jusqu’à 2 voisines au pouvoir équipé'},
-      {id:'recharge',name:'Recharge',effect:'Recharge en 20 clics au lieu de 25'}]},
+      {id:'line',name:'Balayage',effect:'7 cases horizontales à chaque clic',power:true,requires:'cross'}]},
     {id:'fortune',name:'Fortune',color:'#57894f',nodes:[
       {id:'gold1',name:'Chance dorée',effect:'Or : 1,1 % au lieu de 1 %'},
       {id:'diamond1',name:'Diamant',effect:'Diamant : 0,17 % au lieu de 0,15 %'},
@@ -57,7 +55,6 @@ LittlePop.talents=(()=>{
   function reset(s){s.unlocked=[];s.disabled=[];s.equipped=null;s.charge=0}
   function bonuses(s){
     return {power:get(s.equipped)?.power&&s.unlocked.includes(s.equipped)?s.equipped:null,
-      need:active(s,'recharge')?20:25,echo:active(s,'echo'),
       goldChance:active(s,'gold1')?.011:.01,diamondChance:active(s,'diamond1')?.0017:.0015,
       fortune:active(s,'bonus1')};
   }
@@ -65,30 +62,26 @@ LittlePop.talents=(()=>{
     if(!bonuses(s).fortune)return 1;
     s.bonusCarry++;if(s.bonusCarry>=20){s.bonusCarry-=20;return 2}return 1;
   }
-  // Ordre de proximité déterministe ; pas de doublon ni de bulles déjà poppées.
+  // Motifs ancrés sur la case cliquée : aucun remplacement, même aux bords.
+  const patterns={
+    wave:[[0,0],[-1,0],[1,0]],
+    cross:[[0,0],[0,-1],[-1,0],[1,0],[0,1]],
+    nova:[[0,0],[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]],
+    line:[[0,0],[-1,0],[1,0],[-2,0],[2,0],[-3,0],[3,0]]
+  };
+  function footprint(cells,i,bonus,step=54){
+    if(i<0||i>=cells.length)return [];
+    const p=cells[i];
+    return (patterns[bonus.power]||[[0,0]]).map(([dx,dy])=>({x:p.x+dx*step,y:p.y+dy*step}));
+  }
   function targets(cells,popped,i,bonus,step=54){
     if(i<0||i>=cells.length||popped.has(i))return [];
-    const p=cells[i],near=cells.map((c,index)=>({index,dx:(c.x-p.x)/step,dy:(c.y-p.y)/step})).filter(c=>c.index!==i&&!popped.has(c.index));
-    near.sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)||a.index-b.index);
-    let chosen=[];
-    // Un rayon peut sauter un trou ou un emplacement déjà éclaté :
-    // il garde sa direction, sa portée et son nombre maximal de cibles.
-    const ray=(dx,dy,reach)=>near.find(c=>Array.from({length:reach},(_,k)=>k+1).some(k=>c.dx===dx*k&&c.dy===dy*k));
-    const cardinal=[[0,-1],[-1,0],[1,0],[0,1]];
-    const diagonal=[[-1,-1],[1,-1],[-1,1],[1,1]];
-    if(bonus.power==='wave')chosen=near.filter(c=>Math.abs(c.dx)<=2&&Math.abs(c.dy)<=2).slice(0,2);
-    if(bonus.power==='cross')chosen=cardinal.map(([dx,dy])=>ray(dx,dy,3)).filter(Boolean);
-    if(bonus.power==='nova')chosen=[...cardinal,...diagonal].map(([dx,dy])=>ray(dx,dy,2)).filter(Boolean);
-    if(bonus.power==='line')chosen=[...near.filter(c=>c.dy===0&&c.dx<0&&c.dx>=-5).slice(0,3),...near.filter(c=>c.dy===0&&c.dx>0&&c.dx<=5).slice(0,3)];
-    chosen.sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)||a.index-b.index);
-    const list=[i,...chosen.map(c=>c.index)];
-    if(bonus.echo)list.push(...near.filter(c=>!list.includes(c.index)&&Math.abs(c.dx)<=2&&Math.abs(c.dy)<=2).slice(0,2).map(c=>c.index));
-    return list;
+    return footprint(cells,i,bonus,step).map(p=>cells.findIndex(c=>c.x===p.x&&c.y===p.y)).filter(j=>j>=0&&!popped.has(j));
   }
-  function plan(cells,popped,explosive,i,bonus,charge,step=54){
-    if(i<0||i>=cells.length||popped.has(i))return {ready:false,activated:false,direct:[],chain:[]};
-    const ready=!!bonus.power&&charge>=bonus.need;
-    const direct=ready?targets(cells,popped,i,bonus,step):[i];
+  function plan(cells,popped,explosive,i,bonus,step=54){
+    if(i<0||i>=cells.length||popped.has(i))return {ready:false,activated:false,direct:[],chain:[],footprint:[]};
+    const ready=!!bonus.power;
+    const direct=targets(cells,popped,i,bonus,step);
     const activated=ready&&direct.length>1;
     const chain=[],seen=new Set(popped);
     for(const index of direct)if(!seen.has(index)){seen.add(index);chain.push(index)}
@@ -97,7 +90,7 @@ LittlePop.talents=(()=>{
       const p=cells[index];
       for(let j=0;j<cells.length;j++)if(!seen.has(j)&&Math.abs(cells[j].x-p.x)<=step+.001&&Math.abs(cells[j].y-p.y)<=step+.001){seen.add(j);chain.push(j)}
     }
-    return {ready,activated,direct,chain};
+    return {ready,activated,direct,chain,footprint:footprint(cells,i,bonus,step)};
   }
   return {key,oldKey,branches,nodes,get,threshold,level,stats,load,write,active,canUnlock,unlock,toggle,reset,bonuses,normalReward,targets,plan};
 })();

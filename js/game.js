@@ -155,10 +155,8 @@
   function pop(i){
     if(i<0||popped.has(i)||complete!==null)return;
     const now=performance.now(),bonus=talents.bonuses(talentState);
-    const {activated,chain}=talents.plan(cells,popped,explosive,i,bonus,talentState.charge,boards.step);
+    const {activated,chain}=talents.plan(cells,popped,explosive,i,bonus,boards.step);
     if(!chain.length)return;
-    if(activated)talentState.charge=0;
-    else if(bonus.power)talentState.charge=Math.min(bonus.need,talentState.charge+1);
     talentState.xp+=chain.length;
     shakeAt=now;
     let soundSpecial='normal';
@@ -181,16 +179,16 @@
   function updatePowerStatus(){
     const status=$('power-status'),bonus=talents.bonuses(talentState);
     status.hidden=!bonus.power;if(!bonus.power)return;
-    const ready=talentState.charge>=bonus.need;
-    const detail=ready?(preview?.ready?(preview.activated?preview.chain.length+' cibles':'Zone vide'):'Prêt !'):Math.min(talentState.charge,bonus.need)+'/'+bonus.need;
+    const count=preview?.chain.length;
+    const detail=count?count+' cible'+(count===1?'':'s'):'Actif';
     status.textContent=talents.get(bonus.power).name+' · '+detail;
-    status.classList.toggle('power-ready',ready);
+    status.classList.toggle('power-ready',true);
   }
   function refreshPreview(){
     const bonus=talents.bonuses(talentState);
-    const i=drag||down||complete!==null||!bonus.power||talentState.charge<bonus.need?-1:
+    const i=drag||down||complete!==null||!bonus.power?-1:
       hoverPoint?hit(...hoverPoint):keyboardIndex;
-    const next=i>=0&&!popped.has(i)?talents.plan(cells,popped,explosive,i,bonus,talentState.charge,boards.step):null;
+    const next=i>=0&&!popped.has(i)?talents.plan(cells,popped,explosive,i,bonus,boards.step):null;
     const key=next?.direct.length?bonus.power+':'+next.direct.join(',')+':'+next.chain.join(','):'';
     if(key!==previewKey){previewKey=key;previewAt=performance.now();preview=next;requestDraw();}
     updatePowerStatus();

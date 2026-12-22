@@ -1,6 +1,13 @@
-# PopIt! — v0.8.1
+# PopIt! — v0.8.2
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8.2 — Pouvoirs permanents et motifs fixes
+
+- Le pouvoir équipé s'applique à chaque clic, sans charge ni délai. Déséquiper revient au pop individuel.
+- Onde : 3 cases horizontales ; Croix : centre et quatre voisines immédiates ; Nova : carré de 3 × 3 ; Balayage : 7 cases horizontales centrées. Une case absente ou éclatée ne déclenche aucun remplacement.
+- Au survol, les cibles réelles sont dorées ; le dessin en pointillés matérialise les cases manquantes. Les réactions naturelles des bulles explosives restent bleues et séparées du motif.
+- Écho et Recharge sont supprimés et leurs points sont rendus automatiquement. XP, autres talents, argent et planches conservés.
 
 ## V0.8.1 — Ciblage et aperçu des pouvoirs
 
@@ -48,7 +55,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.8.1. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.1 - apercu et ciblage`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.2. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.2 - pouvoirs permanents et zones fixes`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 
