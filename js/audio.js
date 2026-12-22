@@ -19,15 +19,15 @@ LittlePop.audio=(()=>{
     const p=profiles[id]||profiles.classic;
     const length=Math.floor(rate*p.duration*(.96+.025*variant)),out=new Float32Array(length);
     let phase=0,phase2=0,low=0,mid=0,seed=(variant+1)*12493+id.length*8137,peak=0;
-    const tune=[.93,1.02,1.07,.98][variant%4];
+    const tune=[.93,1.02,1.07,.98][variant%4],lowCoeff=Math.min(.9,440/rate*2*Math.PI),midCoeff=Math.min(.95,3000/rate*2*Math.PI);
     for(let i=0;i<length;i++){
       const t=i/rate,ratio=i/(length-1);
       const f=p.f*tune*(.84+.54*Math.exp(-t/.005));
       phase+=2*Math.PI*f/rate;phase2+=2*Math.PI*f*1.63/rate;
       seed=(Math.imul(seed,1664525)+1013904223)>>>0;
       const white=seed/2147483648-1;
-      low+=Math.min(.9,440/rate*2*Math.PI)*(white-low);
-      mid+=Math.min(.95,3000/rate*2*Math.PI)*(white-mid);
+      low+=lowCoeff*(white-low);
+      mid+=midCoeff*(white-mid);
       const burst=(mid-low)*1.6+p.edge*(white-mid);
       const impulse=Math.exp(-t/.0045)*burst*p.noise;
       const body=(Math.sin(phase)+.27*Math.sin(phase2+.3))*Math.exp(-t/p.decay)*p.body;
@@ -41,10 +41,10 @@ LittlePop.audio=(()=>{
     return out;
   }
   function finishSamples(rate=44100){
-    const out=new Float32Array(Math.floor(rate*.34));
+    const out=new Float32Array(Math.floor(rate*.34)),notes=[[0,392,.16],[.09,523.25,.13]];
     for(let i=0;i<out.length;i++){
       const t=i/rate;
-      for(const [offset,freq,amp] of [[0,392,.16],[.09,523.25,.13]]){
+      for(const [offset,freq,amp] of notes){
         const q=t-offset;if(q<0)continue;
         out[i]+=amp*Math.min(1,q/.008)*Math.exp(-q/.063)*(Math.sin(q*freq*2*Math.PI)+.15*Math.sin(q*freq*4*Math.PI));
       }

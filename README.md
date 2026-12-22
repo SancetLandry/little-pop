@@ -1,6 +1,14 @@
-# PopIt! — v0.8.4
+# PopIt! — v0.8.5
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8.5 — Optimisation du moteur
+
+- Index des coordonnées par planche (accès direct aux cases et aux neuf voisines d'une bulle explosive). Les motifs et l'ordre exact des réactions sont inchangés.
+- Géométrie, sprites, palettes et liste des bulles visibles mis en cache. Dessin direct des bulles immobiles, sans modification de leur apparence ; transformations réservées aux animations.
+- Survol mis en cache par case et révision de la planche ; réutilisation de la prévision au clic. Mises à jour de HUD limitées aux changements, et synthèse sonore légèrement allégée.
+- Sauvegarde synchrone conservée pour éviter de perdre des pièces après un rechargement. Aucun changement de format, de taille de planche, d'effets ou de gameplay.
+- Tests : `node tests/logic.cjs`. Benchmark comparatif : `node tests/performance.cjs ../popit-v084` (si l'ancienne version est disponible). Mesure du CPU JavaScript et du nombre d'appels Canvas simulés ; ce n'est pas une mesure de FPS réels.
 
 ## V0.8.4 — Ciblage souple
 
@@ -67,7 +75,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.8.4. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.4 - ciblage souple`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.5. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.5 - optimisation du moteur`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 

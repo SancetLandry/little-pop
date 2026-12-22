@@ -59,8 +59,8 @@ LittlePop.talents=(()=>{
       goldChance:active(s,'gold1')?.011:.01,diamondChance:active(s,'diamond1')?.0017:.0015,
       fortune:active(s,'bonus1')};
   }
-  function normalReward(s){
-    if(!bonuses(s).fortune)return 1;
+  function normalReward(s,fortune=active(s,'bonus1')){
+    if(!fortune)return 1;
     s.bonusCarry++;if(s.bonusCarry>=20){s.bonusCarry-=20;return 2}return 1;
   }
   // Motifs ancrés sur la case cliquée : aucun remplacement, même aux bords.
@@ -84,22 +84,44 @@ LittlePop.talents=(()=>{
     const p=anchorAt(cells,i,bonus);if(!p)return [];
     return (patterns[bonus.power]||[[0,0]]).map(([dx,dy])=>({x:p.x+dx*step,y:p.y+dy*step}));
   }
+  // L'index est créé une seule fois par planche et libéré automatiquement à sa disparition.
+  const indexes=new WeakMap();
+  function indexFor(cells){
+    let index=indexes.get(cells);
+    if(!index){
+      index=new Map();
+      for(let i=0;i<cells.length;i++){const p=cells[i];index.set(p.x+':'+p.y,i)}
+      indexes.set(cells,index);
+    }
+    return index;
+  }
+  function lookup(cells,x,y){return indexFor(cells).get(x+':'+y)??-1}
+  function collect(cells,popped,area){
+    const index=indexFor(cells),direct=[];
+    for(const p of area){const j=index.get(p.x+':'+p.y);if(j!==undefined&&!popped.has(j))direct.push(j)}
+    return direct;
+  }
   function targets(cells,popped,i,bonus,step=54){
-    return footprint(cells,i,bonus,step).map(p=>cells.findIndex(c=>c.x===p.x&&c.y===p.y)).filter(j=>j>=0&&!popped.has(j));
+    return collect(cells,popped,footprint(cells,i,bonus,step));
   }
   function plan(cells,popped,explosive,i,bonus,step=54){
     const area=footprint(cells,i,bonus,step);
-    const direct=targets(cells,popped,i,bonus,step);
+    const direct=collect(cells,popped,area);
     const ready=!!bonus.power&&direct.length>0;
     const activated=ready&&direct.length>1;
-    const chain=[],seen=new Set(popped);
-    for(const index of direct)if(!seen.has(index)){seen.add(index);chain.push(index)}
+    const chain=direct.slice(),seen=new Set(direct),index=indexFor(cells);
     for(let k=0;k<chain.length;k++){
-      const index=chain[k];if(!explosive.has(index))continue;
-      const p=cells[index];
-      for(let j=0;j<cells.length;j++)if(!seen.has(j)&&Math.abs(cells[j].x-p.x)<=step+.001&&Math.abs(cells[j].y-p.y)<=step+.001){seen.add(j);chain.push(j)}
+      const i=chain[k];if(!explosive.has(i))continue;
+      const p=cells[i],near=[];
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        const j=index.get((p.x+dx*step)+':'+(p.y+dy*step));
+        if(j!==undefined&&!seen.has(j)&&!popped.has(j))near.push(j);
+      }
+      // Même ordre de propagation que le parcours historique de la planche.
+      near.sort((a,b)=>a-b);
+      for(const j of near){seen.add(j);chain.push(j)}
     }
     return {ready,activated,direct,chain,footprint:area};
   }
-  return {key,oldKey,branches,nodes,get,threshold,level,stats,load,write,active,canUnlock,unlock,toggle,reset,bonuses,normalReward,snap,targets,plan};
+  return {key,oldKey,branches,nodes,get,threshold,level,stats,load,write,active,canUnlock,unlock,toggle,reset,bonuses,normalReward,snap,lookup,targets,plan};
 })();

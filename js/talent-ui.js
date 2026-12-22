@@ -6,12 +6,15 @@ LittlePop.talentUI=(()=>{
     const dialog=$('talents-dialog'),tree=$('talent-tree'),message=$('talent-message');
     let selected=state.equipped||'wave';
     const fmt=n=>n.toLocaleString('fr-FR');
+    const text=(id,value)=>{const el=$(id);if(el.textContent!==value)el.textContent=value};
+    let lastProgress='';
     function progress(){
       const s=t.stats(state);
-      $('talent-level').textContent='Niv. '+s.level;
-      $('talent-points').textContent=fmt(s.points);
-      $('talent-xp').textContent=fmt(s.progress)+' / '+fmt(s.needed)+' XP';
-      $('talent-progress').max=s.needed;$('talent-progress').value=s.progress;
+      const signature=s.level+':'+s.points+':'+s.progress;
+      if(signature===lastProgress)return;lastProgress=signature;
+      text('talent-level','Niv. '+s.level);text('talent-points',fmt(s.points));
+      text('talent-xp',fmt(s.progress)+' / '+fmt(s.needed)+' XP');
+      const bar=$('talent-progress');if(bar.max!==s.needed)bar.max=s.needed;bar.value=s.progress;
     }
     function render(){
       progress();tree.replaceChildren();
