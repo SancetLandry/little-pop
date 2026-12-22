@@ -282,3 +282,29 @@ assert.equal(g.state().money,1000);assert.equal(g.state().popped.length,1000);
 g.advance(441);assert.equal(g.state().round,203);assert.ok(g.state().generated);assert.notDeepEqual(g.state().generated,huge);
 g=makeGame(null,true);assert.ok(g.state().generated);assert.equal(g.state().money,1000);
 console.log('OK : 1260 générations, 8 familles, 1000 bulles réelles, gains exacts, nouvelle planche et rechargement.');
+
+// V0.8.1 : survol = prévision exacte de la cascade, y compris les trous.
+for(const power of ['wave','cross','nova','line']){
+ const model={...baselinePower,popped:[8,9,13,15,20],explosive:[16],gold:[],diamond:[],money:0};
+ storage.set('little-pop.v1',JSON.stringify(model));
+ storage.set(t.key,JSON.stringify({...rich,equipped:power,disabled:['echo'],charge:25}));g=makeGame();
+ const before=g.state(),beforeCharge=ts().charge;
+ const c=g.context.LittlePop.surprises.cellsFor(0,null,null);
+ const plan=g.context.LittlePop.talents.plan(c,new Set(before.popped),new Set(before.explosive),14,g.context.LittlePop.talents.bonuses(ts()),beforeCharge,54);
+ assert.ok(plan.activated);
+ g.emit('pointermove',coord(14));g.advance(160);
+ assert.ok(g.el('power-status').textContent.includes(plan.chain.length+' cibles'));
+ assert.deepEqual(g.state(),before);assert.equal(ts().charge,beforeCharge);
+ g.click(14);
+ assert.deepEqual(g.state().popped,[...before.popped,...plan.chain]);assert.equal(ts().charge,0);
+ assert.equal(g.state().money,plan.chain.length);
+}
+const sparse=Array.from({length:25},(_,i)=>({x:(i%5)*54,y:Math.floor(i/5)*54}));
+const holes=new Set([7,11,13,17]);
+const crossPlan=t.plan(sparse,holes,new Set(),12,{power:'cross',need:25,echo:false},25);
+assert.equal(crossPlan.direct.length,5);assert.ok(crossPlan.activated);
+storage.set('little-pop.v1',JSON.stringify({...baselinePower,popped:Array.from({length:35},(_,i)=>i)}));
+storage.set(t.key,JSON.stringify({...rich,equipped:'nova',disabled:['echo'],charge:25}));g=makeGame();
+g.emit('pointermove',coord(35));assert.ok(g.el('power-status').textContent.includes('Zone vide'));g.click(35);assert.equal(ts().charge,25);
+g.emit('pointerleave',{});assert.ok(g.el('power-status').textContent.includes('Prêt'));
+console.log('OK : les quatre zones réelles correspondent au survol, même avec trous / chaines ; aucun gain au survol, charge gardée si zone vide.');

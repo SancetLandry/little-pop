@@ -4,7 +4,7 @@ LittlePop.talentUI=(()=>{
   function init({state,onChange}){
     const $=id=>document.getElementById(id),t=LittlePop.talents;
     const dialog=$('talents-dialog'),tree=$('talent-tree'),message=$('talent-message');
-    let selected='wave';
+    let selected=state.equipped||'wave';
     const fmt=n=>n.toLocaleString('fr-FR');
     function progress(){
       const s=t.stats(state);
@@ -58,7 +58,7 @@ LittlePop.talentUI=(()=>{
       // Réinitialisation réversible : tous les points sont rendus, aucun XP perdu.
       t.reset(state);onChange();message.textContent='Tous tes points sont disponibles.';render();
     };
-    $('talents-open').onclick=()=>{message.textContent='';render();dialog.showModal()};
+    $('talents-open').onclick=()=>{selected=state.equipped||selected;message.textContent='';render();dialog.showModal()};
     $('talents-close').onclick=()=>dialog.close();
     dialog.addEventListener('close',()=>$('talents-open').focus());
     dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()}});

@@ -222,3 +222,5 @@ input[role=switch]:checked::after{transform:translateX(20px)}
 #power-status{font:700 11px var(--letter);color:var(--deep-teal);background:#d6e8cd;border-radius:20px;padding:4px 8px;white-space:nowrap}
 
 #power-status.power-ready{background:#f4c34e;color:#765016}
+/* Le statut de zone garde sa propre ligne sur les petits écrans. */
+@media(max-width:600px){.board-meta{flex-wrap:wrap;justify-content:center}.board-meta #power-status:not([hidden]){flex-basis:100%;text-align:center;max-width:max-content}}

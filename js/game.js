@@ -12,7 +12,7 @@
   let gold=new Set(state.gold),diamond=new Set(state.diamond),explosive=new Set(state.explosive);
   let cells=surprises.cellsFor(state.layout,state.event,state.generated),w=1,h=1,z=state.zoom,x=0,y=0;
   let down=null,drag=false,complete=null,born=null,raf=0,shakeAt=-1000,effects=[],idles=new Map(),idleTimer=0;
-  let keyboardIndex=-1;
+  let keyboardIndex=-1,hoverPoint=null,preview=null,previewKey='',previewAt=0;
   $('shake').checked=state.shake;
   $('life').checked=state.life;
   $('sound-enabled').checked=!state.muted;$('volume').value=Math.round(state.volume*100);
@@ -48,7 +48,7 @@
       state.layout=boards.layouts.reduce((best,l,index)=>Math.abs(boards.cellsFor(index).length-count)<Math.abs(boards.cellsFor(best).length-count)?index:best,0);
     }else state.layout=state.bag.splice(classicIndex,1)[0];
     state.palette=boards.nextPalette(state.palette);
-    state.round++;pendingVisual.clear();popped.clear();complete=null;born=now;idles.clear();
+    state.round++;clearPreview();pendingVisual.clear();popped.clear();complete=null;born=now;idles.clear();
     cells=surprises.cellsFor(state.layout,state.event,state.generated);const specials=surprises.specials(cells.length,state.event,talents.bonuses(talentState));gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
     // À l'arrivée d'une grande planche, cadrage de jeu lisible plutôt que des bulles minuscules.
     z=Math.min(maxZoom(),state.generated?Math.max(z,.65/baseScale()):z);
@@ -126,21 +126,24 @@
         ctx.strokeRect(cell.x-25,cell.y-25,50,50);ctx.setLineDash([]);
       }
     });
+    if(preview?.ready&&complete===null&&!drag){
+      fx.renderPowerPreview(ctx,cells,preview,Math.max(0,now-previewAt),reduced,s,w,h,x,y);
+    }
     effects=effects.filter(r=>now-r.time<fx.config.reward);
     effects.forEach(r=>{if(Math.abs(r.x*s+x)<w/2+65*s&&Math.abs(r.y*s+y)<h/2+65*s)fx.renderPop(ctx,now,r,reduced,state.zen)});
     ctx.restore();
-    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||pendingVisual.size)requestDraw();
+    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||pendingVisual.size||(preview?.ready&&!reduced&&now-previewAt<180))requestDraw();
   }
   function resize(){
     w=Math.max(1,c.clientWidth);h=Math.max(1,c.clientHeight);
     const d=Math.min(3,window.devicePixelRatio||1);
     c.width=Math.max(1,Math.round(w*d));c.height=Math.max(1,Math.round(h*d));
-    if(z>maxZoom()){z=maxZoom();persist();}updateHUD();requestDraw();
+    if(z>maxZoom()){z=maxZoom();persist();}refreshPreview();updateHUD();requestDraw();
   }
   function zoom(v,px=w/2,py=h/2){
     const nz=Math.min(maxZoom(),Math.max(.5,v)),r=nz/z;
     x=px-w/2-(px-w/2-x)*r;y=py-h/2-(py-h/2-y)*r;z=nz;
-    persist();updateHUD();requestDraw();
+    refreshPreview();persist();updateHUD();requestDraw();
   }
   function pos(e){const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
   function hit(a,b){
@@ -152,18 +155,7 @@
   function pop(i){
     if(i<0||popped.has(i)||complete!==null)return;
     const now=performance.now(),bonus=talents.bonuses(talentState);
-    const ready=!!bonus.power&&talentState.charge>=bonus.need;
-    const targets=ready?talents.targets(cells,popped,i,bonus,boards.step):[i];
-    const activated=ready&&targets.length>1;
-    const chain=[],seen=new Set(popped);
-    // Les cibles directes sont d'abord réservées, puis les explosives déclenchent
-    // leurs voisines sans compter de bulle deux fois.
-    for(const index of targets)if(!seen.has(index)){seen.add(index);chain.push(index)}
-    for(let k=0;k<chain.length;k++){
-      const index=chain[k];if(!explosive.has(index))continue;
-      const p=cells[index];
-      for(let j=0;j<cells.length;j++)if(!seen.has(j)&&Math.abs(cells[j].x-p.x)<=boards.step&&Math.abs(cells[j].y-p.y)<=boards.step){seen.add(j);chain.push(j)}
-    }
+    const {activated,chain}=talents.plan(cells,popped,explosive,i,bonus,talentState.charge,boards.step);
     if(!chain.length)return;
     if(activated)talentState.charge=0;
     else if(bonus.power)talentState.charge=Math.min(bonus.need,talentState.charge+1);
@@ -184,24 +176,35 @@
     }
     audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial,stagger:activated?.042:.018});
     if(popped.size===cells.length){complete=now+lastDelay;audio.finish({volume:state.volume,muted:state.muted,delay:lastDelay});}
-    persist();updateHUD();requestDraw();return true;
+    refreshPreview();persist();updateHUD();requestDraw();return true;
   }
   function updatePowerStatus(){
     const status=$('power-status'),bonus=talents.bonuses(talentState);
     status.hidden=!bonus.power;if(!bonus.power)return;
     const ready=talentState.charge>=bonus.need;
-    status.textContent=talents.get(bonus.power).name+' · '+(ready?'Prêt !':Math.min(talentState.charge,bonus.need)+'/'+bonus.need);
+    const detail=ready?(preview?.ready?(preview.activated?preview.chain.length+' cibles':'Zone vide'):'Prêt !'):Math.min(talentState.charge,bonus.need)+'/'+bonus.need;
+    status.textContent=talents.get(bonus.power).name+' · '+detail;
     status.classList.toggle('power-ready',ready);
   }
+  function refreshPreview(){
+    const bonus=talents.bonuses(talentState);
+    const i=drag||down||complete!==null||!bonus.power||talentState.charge<bonus.need?-1:
+      hoverPoint?hit(...hoverPoint):keyboardIndex;
+    const next=i>=0&&!popped.has(i)?talents.plan(cells,popped,explosive,i,bonus,talentState.charge,boards.step):null;
+    const key=next?.direct.length?bonus.power+':'+next.direct.join(',')+':'+next.chain.join(','):'';
+    if(key!==previewKey){previewKey=key;previewAt=performance.now();preview=next;requestDraw();}
+    updatePowerStatus();
+  }
+  function clearPreview(){hoverPoint=null;preview=null;previewKey='';updatePowerStatus();requestDraw()}
   function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
   c.addEventListener('pointerdown',e=>{
     const [a,b]=pos(e);
     keyboardIndex=-1;
     if(e.button===2||e.pointerType==='touch'){
       if(down)return;
-      e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
+      clearPreview();e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
       drag=e.button===2;c.setPointerCapture(e.pointerId);if(drag)c.style.cursor='grabbing';
-    }else if(e.button===0&&!drag&&!down){e.preventDefault();pop(hit(a,b));cursor(a,b)}
+    }else if(e.button===0&&!drag&&!down){e.preventDefault();hoverPoint=[a,b];pop(hit(a,b));cursor(a,b);refreshPreview()}
     requestDraw();
   });
   c.addEventListener('pointermove',e=>{
@@ -211,14 +214,15 @@
       if(!down.touch&&!(e.buttons&2)){cancel();return}
       if(down.touch&&Math.hypot(a-down.a,b-down.b)>5)drag=true;
       if(drag){x=down.x+a-down.a;y=down.y+b-down.b;c.style.cursor='grabbing';requestDraw()}
-    }else cursor(a,b);
+    }else{cursor(a,b);if(e.pointerType!=='touch'){hoverPoint=[a,b];refreshPreview()}}
   });
   c.addEventListener('pointerup',e=>{
     if(!down||down.id!==e.pointerId)return;
     const [a,b]=pos(e);if(down.touch&&!drag)pop(hit(a,b));
-    cancel();cursor(a,b);requestDraw();
+    cancel();cursor(a,b);if(e.pointerType!=='touch'){hoverPoint=[a,b];refreshPreview()}requestDraw();
   });
-  function cancel(){down=null;drag=false;c.style.cursor='default'}
+  function cancel(){down=null;drag=false;c.style.cursor='default';clearPreview()}
+  c.addEventListener('pointerleave',clearPreview);
   c.addEventListener('pointercancel',cancel);c.addEventListener('lostpointercapture',cancel);
   window.addEventListener('blur',cancel);
   document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancel()});
@@ -231,18 +235,18 @@
   // Une approche clavier alternative, sans changer les contrôles souris.
   c.addEventListener('keydown',e=>{
     if(['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','Enter',' '].includes(e.key)){
-      e.preventDefault();const remaining=cells.map((_,i)=>i).filter(i=>!popped.has(i));
+      e.preventDefault();hoverPoint=null;const remaining=cells.map((_,i)=>i).filter(i=>!popped.has(i));
       if(!remaining.length)return;
       const at=remaining.indexOf(keyboardIndex);
       if(e.key==='Enter'||e.key===' '){pop(at<0?remaining[0]:keyboardIndex);keyboardIndex=-1}
       else {const back=e.key==='ArrowLeft'||e.key==='ArrowUp';keyboardIndex=remaining[at<0?(back?remaining.length-1:0):(at+(back?-1:1)+remaining.length)%remaining.length]}
-      requestDraw();
+      refreshPreview();requestDraw();
     }
   });
-  c.addEventListener('blur',()=>{keyboardIndex=-1;requestDraw()});
+  c.addEventListener('blur',()=>{keyboardIndex=-1;clearPreview()});
   $('plus').onclick=()=>zoom(z*1.25);
   $('minus').onclick=()=>zoom(z/1.25);
-  $('fit').onclick=()=>{z=1;x=0;y=0;persist();updateHUD();requestDraw()};
+  $('fit').onclick=()=>{z=1;x=0;y=0;refreshPreview();persist();updateHUD();requestDraw()};
   $('shake').onchange=()=>{state.shake=$('shake').checked;persist();requestDraw()};
   $('life').onchange=()=>{state.life=$('life').checked;if(!state.life)idles.clear();persist();requestDraw()};
   $('sound-enabled').onchange=()=>{state.muted=!$('sound-enabled').checked;persist();if(!state.muted)audio.play(state.sound,{volume:state.volume})};
@@ -276,7 +280,7 @@
   $('zen').onclick=()=>{setZen(true);closeSettings();$('zen-exit').focus()};
   $('zen-exit').onclick=()=>setZen(false);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zen)setZen(false)});
-  talentUI=LittlePop.talentUI.init({state:talentState,onChange:()=>{persist();updateHUD();requestDraw()}});
+  talentUI=LittlePop.talentUI.init({state:talentState,onChange:()=>{clearPreview();persist();updateHUD();requestDraw()}});
   LittlePop.shop.init({state,reduced,onChange:()=>{persist();updateHUD();requestDraw()}});
   $('game').classList.toggle('zen',state.zen);$('zen').setAttribute('aria-pressed',String(state.zen));
   new ResizeObserver(resize).observe(c);

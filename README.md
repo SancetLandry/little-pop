@@ -1,6 +1,12 @@
-# PopIt! — v0.8.0
+# PopIt! — v0.8.1
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8.1 — Ciblage et aperçu des pouvoirs
+
+- Lorsque le pouvoir est chargé, survoler une bulle montre les cibles réelles : cercles dorés pour les cibles directes, bleus pour les réactions explosives. Le nombre de cibles apparaît avec la recharge. Aucun pop ne se produit au survol.
+- Les pouvoirs ignorent les emplacements vides ou éclatés dans leurs directions : Croix jusqu'à 3 cases par axe, Nova jusqu'à 2 cases par direction, Balayage jusqu'à 5 cases par côté (maximum 3 cibles de chaque côté), Onde jusqu'à 2 cases autour. Les limites 3/5/7/9 restent identiques, hors Écho et explosions naturelles. Si la zone est vide, la charge est gardée.
+- La fenêtre de talents sélectionne le pouvoir équipé à l'ouverture. Aucune modification du stockage ou de l'XP.
 
 ## V0.8 — Pouvoirs rechargeables
 
@@ -42,7 +48,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.8.0. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.0 - pouvoirs rechargeables`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.1. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.1 - apercu et ciblage`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 

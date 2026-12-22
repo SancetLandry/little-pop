@@ -5,10 +5,10 @@ LittlePop.talents=(()=>{
   const branches=[
     {id:'impact',name:'Impact',color:'#bc841f',nodes:[
       {id:'wave',name:'Onde de choc',effect:'Jusqu’à 3 bulles au total · 25 clics',power:true},
-      {id:'cross',name:'Croix',effect:'Jusqu’à 5 bulles en croix · 25 clics',power:true},
-      {id:'nova',name:'Nova',effect:'Jusqu’à 9 bulles autour du clic · 25 clics',power:true}]},
+      {id:'cross',name:'Croix',effect:'Jusqu’à 5 en croix, même avec des trous · 25 clics',power:true},
+      {id:'nova',name:'Nova',effect:'Jusqu’à 9 autour du clic, même avec des trous · 25 clics',power:true}]},
     {id:'mastery',name:'Maîtrise',color:'#368f98',nodes:[
-      {id:'line',name:'Balayage',effect:'Jusqu’à 7 bulles en ligne · 25 clics',power:true,requires:'cross'},
+      {id:'line',name:'Balayage',effect:'Jusqu’à 7 bulles en ligne, même avec des trous · 25 clics',power:true,requires:'cross'},
       {id:'echo',name:'Écho',effect:'Ajoute jusqu’à 2 voisines au pouvoir équipé'},
       {id:'recharge',name:'Recharge',effect:'Recharge en 20 clics au lieu de 25'}]},
     {id:'fortune',name:'Fortune',color:'#57894f',nodes:[
@@ -71,13 +71,33 @@ LittlePop.talents=(()=>{
     const p=cells[i],near=cells.map((c,index)=>({index,dx:(c.x-p.x)/step,dy:(c.y-p.y)/step})).filter(c=>c.index!==i&&!popped.has(c.index));
     near.sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)||a.index-b.index);
     let chosen=[];
-    if(bonus.power==='wave')chosen=near.filter(c=>Math.abs(c.dx)<=1&&Math.abs(c.dy)<=1).slice(0,2);
-    if(bonus.power==='cross')chosen=near.filter(c=>Math.abs(c.dx)+Math.abs(c.dy)===1);
-    if(bonus.power==='nova')chosen=near.filter(c=>Math.abs(c.dx)<=1&&Math.abs(c.dy)<=1);
-    if(bonus.power==='line')chosen=near.filter(c=>c.dy===0&&Math.abs(c.dx)<=3);
+    // Un rayon peut sauter un trou ou un emplacement déjà éclaté :
+    // il garde sa direction, sa portée et son nombre maximal de cibles.
+    const ray=(dx,dy,reach)=>near.find(c=>Array.from({length:reach},(_,k)=>k+1).some(k=>c.dx===dx*k&&c.dy===dy*k));
+    const cardinal=[[0,-1],[-1,0],[1,0],[0,1]];
+    const diagonal=[[-1,-1],[1,-1],[-1,1],[1,1]];
+    if(bonus.power==='wave')chosen=near.filter(c=>Math.abs(c.dx)<=2&&Math.abs(c.dy)<=2).slice(0,2);
+    if(bonus.power==='cross')chosen=cardinal.map(([dx,dy])=>ray(dx,dy,3)).filter(Boolean);
+    if(bonus.power==='nova')chosen=[...cardinal,...diagonal].map(([dx,dy])=>ray(dx,dy,2)).filter(Boolean);
+    if(bonus.power==='line')chosen=[...near.filter(c=>c.dy===0&&c.dx<0&&c.dx>=-5).slice(0,3),...near.filter(c=>c.dy===0&&c.dx>0&&c.dx<=5).slice(0,3)];
+    chosen.sort((a,b)=>Math.hypot(a.dx,a.dy)-Math.hypot(b.dx,b.dy)||a.index-b.index);
     const list=[i,...chosen.map(c=>c.index)];
     if(bonus.echo)list.push(...near.filter(c=>!list.includes(c.index)&&Math.abs(c.dx)<=2&&Math.abs(c.dy)<=2).slice(0,2).map(c=>c.index));
     return list;
   }
-  return {key,oldKey,branches,nodes,get,threshold,level,stats,load,write,active,canUnlock,unlock,toggle,reset,bonuses,normalReward,targets};
+  function plan(cells,popped,explosive,i,bonus,charge,step=54){
+    if(i<0||i>=cells.length||popped.has(i))return {ready:false,activated:false,direct:[],chain:[]};
+    const ready=!!bonus.power&&charge>=bonus.need;
+    const direct=ready?targets(cells,popped,i,bonus,step):[i];
+    const activated=ready&&direct.length>1;
+    const chain=[],seen=new Set(popped);
+    for(const index of direct)if(!seen.has(index)){seen.add(index);chain.push(index)}
+    for(let k=0;k<chain.length;k++){
+      const index=chain[k];if(!explosive.has(index))continue;
+      const p=cells[index];
+      for(let j=0;j<cells.length;j++)if(!seen.has(j)&&Math.abs(cells[j].x-p.x)<=step+.001&&Math.abs(cells[j].y-p.y)<=step+.001){seen.add(j);chain.push(j)}
+    }
+    return {ready,activated,direct,chain};
+  }
+  return {key,oldKey,branches,nodes,get,threshold,level,stats,load,write,active,canUnlock,unlock,toggle,reset,bonuses,normalReward,targets,plan};
 })();
