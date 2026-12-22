@@ -200,14 +200,14 @@ const migrated=t.load();assert.equal(migrated.xp,10000);assert.equal(migrated.eq
 assert.deepEqual(Array.from(migrated.unlocked),rich.unlocked);
 assert.equal(t.stats(migrated).points,t.stats({...rich,unlocked:[...rich.unlocked,'echo','recharge']}).points+2);
 const grid=Array.from({length:49},(_,i)=>({x:(i%7)*54,y:Math.floor(i/7)*54}));
-for(const [id,expected] of [['wave',[24,23,25]],['cross',[24,17,23,25,31]],['nova',[24,17,23,25,31,16,18,30,32]],['line',[24,23,25,22,26,21,27]]]){
+for(const [id,expected] of [['wave',[24,23,25]],['cross',[24,23,25,31,30,32]],['nova',[24,17,23,25,31,16,18,30,32]],['line',[24,23,25,17,31,16,18,30,32,22,26,15,19,29,33]]]){
  assert.deepEqual(Array.from(t.targets(grid,new Set(),24,{power:id})),expected);
  const popped=new Set(expected.slice(1));
  const plan=t.plan(grid,popped,new Set(),24,{power:id});
  assert.deepEqual(Array.from(plan.direct),[24]);assert.equal(plan.footprint.length,expected.length);
  assert.equal(plan.ready,true);assert.equal(plan.activated,false);
 }
-for(const [id,n] of [['wave',3],['cross',5],['nova',9],['line',6]]){
+for(const [id,n] of [['wave',3],['cross',6],['nova',9],['line',15]]){
  storage.set('little-pop.v1',JSON.stringify(baselinePower));
  storage.set(t.key,JSON.stringify({...rich,equipped:id,disabled:['bonus1'],charge:0}));g=makeGame();
  g.click(14);assert.equal(g.state().money,n);
@@ -308,13 +308,21 @@ for(const power of ['wave','cross','nova','line']){
  assert.equal(g.state().money,plan.chain.length);
 }
 const sparse=Array.from({length:25},(_,i)=>({x:(i%5)*54,y:Math.floor(i/5)*54}));
-const holes=new Set([7,11,13,17]);
+const holes=new Set([11,13,16,17,18]);
 const crossPlan=t.plan(sparse,holes,new Set(),12,{power:'cross'});
-assert.deepEqual(Array.from(crossPlan.direct),[12]);assert.equal(crossPlan.footprint.length,5);assert.equal(crossPlan.activated,false);
+assert.deepEqual(Array.from(crossPlan.direct),[12]);assert.equal(crossPlan.footprint.length,6);assert.equal(crossPlan.activated,false);
 const absent=sparse.filter((_,i)=>!holes.has(i));
 const center=absent.findIndex(p=>p.x===108&&p.y===108);
 assert.deepEqual(Array.from(t.plan(absent,new Set(),new Set(),center,{power:'cross'}).direct),[center]);
 assert.equal(t.plan(sparse,new Set(),new Set(),0,{power:'nova'}).direct.length,4);
+// Conditions du dernier pouvoir et continuité de la sauvegarde V0.8.2.
+const early={...rich,xp:1000,unlocked:['wave','cross','nova'],equipped:'nova'};
+assert.equal(t.canUnlock(early,'line'),false);
+assert.equal(t.canUnlock({...early,xp:t.threshold(8)},'line'),true);
+const previousTree={...rich,xp:1000,unlocked:['wave','cross','line'],equipped:'line'};
+storage.set(t.key,JSON.stringify(previousTree));
+assert.equal(t.load().equipped,'line');assert.deepEqual(Array.from(t.load().unlocked),previousTree.unlocked);
+
 storage.set('little-pop.v1',JSON.stringify({...baselinePower,popped:Array.from({length:35},(_,i)=>i)}));
 storage.set(t.key,JSON.stringify({...rich,equipped:'nova',charge:0}));g=makeGame();
 g.emit('pointermove',coord(35));assert.ok(g.el('power-status').textContent.includes('1 cible'));g.click(35);

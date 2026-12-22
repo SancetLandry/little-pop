@@ -1,6 +1,12 @@
-# PopIt! — v0.8.2
+# PopIt! — v0.8.3
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8.3 — Formes pleines
+
+- Bande 3 × 1, Rectangle 3 × 2 (rangée cliquée et rangée du dessous), Carré 3 × 3, Grande bande 5 × 3. Aucun trou dans les motifs, aucun remplacement des cases absentes.
+- Grande bande nécessite le Carré et le niveau 8 pour un nouvel achat. Les anciens pouvoirs sont convertis sans perte de points, et un ancien Balayage déjà acquis reste acquis.
+- Prévisualisation, cascade, sauvegardes et autres talents inchangés.
 
 ## V0.8.2 — Pouvoirs permanents et motifs fixes
 
@@ -55,7 +61,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.8.2. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.2 - pouvoirs permanents et zones fixes`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.3. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.3 - formes pleines`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 

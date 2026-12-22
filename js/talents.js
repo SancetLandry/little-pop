@@ -4,11 +4,11 @@ LittlePop.talents=(()=>{
   const key='popit.talents.v2',oldKey='popit.talents.v1';
   const branches=[
     {id:'impact',name:'Impact',color:'#bc841f',nodes:[
-      {id:'wave',name:'Onde de choc',effect:'3 cases horizontales à chaque clic',power:true},
-      {id:'cross',name:'Croix',effect:'5 cases en croix à chaque clic',power:true},
-      {id:'nova',name:'Nova',effect:'Carré de 3 × 3 cases à chaque clic',power:true}]},
+      {id:'wave',name:'Bande',effect:'3 cases horizontales à chaque clic',power:true},
+      {id:'cross',name:'Rectangle',effect:'Rectangle de 3 × 2 cases, à partir de la rangée cliquée',power:true},
+      {id:'nova',name:'Carré',effect:'Carré de 3 × 3 cases à chaque clic',power:true}]},
     {id:'mastery',name:'Maîtrise',color:'#368f98',nodes:[
-      {id:'line',name:'Balayage',effect:'7 cases horizontales à chaque clic',power:true,requires:'cross'}]},
+      {id:'line',name:'Grande bande',effect:'Rectangle de 5 × 3 cases à chaque clic',power:true,requires:'nova',minLevel:8}]},
     {id:'fortune',name:'Fortune',color:'#57894f',nodes:[
       {id:'gold1',name:'Chance dorée',effect:'Or : 1,1 % au lieu de 1 %'},
       {id:'diamond1',name:'Diamant',effect:'Diamant : 0,17 % au lieu de 0,15 %'},
@@ -28,7 +28,8 @@ LittlePop.talents=(()=>{
     if(data?.version!==2)return base;
     base.xp=Math.max(base.xp,validXP(data.xp));
     const wanted=new Set(Array.isArray(data.unlocked)?data.unlocked:[]);
-    for(const node of nodes)if(wanted.has(node.id)&&(!node.requires||base.unlocked.includes(node.requires))&&base.unlocked.length<level(base.xp)-1)base.unlocked.push(node.id);
+    // Conserve un ancien Balayage déjà acheté, même avant le nouveau prérequis.
+    for(const node of nodes)if(wanted.has(node.id)&&(!node.requires||base.unlocked.includes(node.requires)||(node.id==='line'&&base.unlocked.includes('cross')))&&base.unlocked.length<level(base.xp)-1)base.unlocked.push(node.id);
     base.disabled=Array.isArray(data.disabled)?[...new Set(data.disabled.filter(id=>base.unlocked.includes(id)&&!get(id)?.power))]:[];
     base.equipped=get(data.equipped)?.power&&base.unlocked.includes(data.equipped)?data.equipped:null;
     base.charge=Number.isInteger(data.charge)?Math.max(0,Math.min(25,data.charge)):0;
@@ -45,7 +46,7 @@ LittlePop.talents=(()=>{
     }catch{return false}
   }
   function active(s,id){const n=get(id);return !!n&&s.unlocked.includes(id)&&(n.power?s.equipped===id:!s.disabled.includes(id)&&(!n.requires||get(n.requires)?.power||active(s,n.requires)))}
-  function canUnlock(s,id){const n=get(id);return !!n&&!s.unlocked.includes(id)&&stats(s).points>0&&(!n.requires||s.unlocked.includes(n.requires))}
+  function canUnlock(s,id){const n=get(id);return !!n&&!s.unlocked.includes(id)&&stats(s).points>0&&level(s.xp)>=(n.minLevel||1)&&(!n.requires||s.unlocked.includes(n.requires))}
   function unlock(s,id){if(!canUnlock(s,id))return false;s.unlocked.push(id);if(get(id).power)s.equipped=id;return true}
   function toggle(s,id){
     if(!s.unlocked.includes(id))return false;
@@ -65,9 +66,9 @@ LittlePop.talents=(()=>{
   // Motifs ancrés sur la case cliquée : aucun remplacement, même aux bords.
   const patterns={
     wave:[[0,0],[-1,0],[1,0]],
-    cross:[[0,0],[0,-1],[-1,0],[1,0],[0,1]],
+    cross:[[0,0],[-1,0],[1,0],[0,1],[-1,1],[1,1]],
     nova:[[0,0],[0,-1],[-1,0],[1,0],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]],
-    line:[[0,0],[-1,0],[1,0],[-2,0],[2,0],[-3,0],[3,0]]
+    line:[[0,0],[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1],[-2,0],[2,0],[-2,-1],[2,-1],[-2,1],[2,1]]
   };
   function footprint(cells,i,bonus,step=54){
     if(i<0||i>=cells.length)return [];

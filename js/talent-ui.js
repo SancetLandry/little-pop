@@ -27,7 +27,7 @@ LittlePop.talentUI=(()=>{
           btn.setAttribute('aria-pressed',String(selected===n.id));
           const mark=document.createElement('span');mark.className='talent-mark';mark.textContent=acquired?(enabled?'✓':'Ⅱ'):(index+1);
           const name=document.createElement('strong');name.textContent=n.name;
-          const status=document.createElement('small');status.textContent=acquired?(enabled?(n.power?'Équipé':'Actif'):(n.power?'Acquis':'Inactif')):state.unlocked.includes(t.get(n.id).requires)||!t.get(n.id).requires?'1 point':'Verrouillé';
+          const status=document.createElement('small');status.textContent=acquired?(enabled?(n.power?'Équipé':'Actif'):(n.power?'Acquis':'Inactif')):n.minLevel&&t.level(state.xp)<n.minLevel?'Niv. '+n.minLevel:state.unlocked.includes(t.get(n.id).requires)||!t.get(n.id).requires?'1 point':'Verrouillé';
           btn.append(mark,name,status);btn.onclick=()=>{selected=n.id;message.textContent='';render();tree.querySelector('[data-talent="'+n.id+'"]')?.focus()};
           branch.append(btn);
         }
@@ -43,7 +43,7 @@ LittlePop.talentUI=(()=>{
         $('talent-prereq').textContent=node.power?'Un seul pouvoir équipé à la fois.':'Acquis · gratuit à activer ou désactiver';
       }else{
         action.textContent='Débloquer · 1 point';action.disabled=!t.canUnlock(state,selected);
-        $('talent-prereq').textContent=node.requires&&!state.unlocked.includes(node.requires)?'Requiert : '+t.get(node.requires).name:t.stats(state).points===0?'Aucun point disponible.':'Talent disponible';
+        $('talent-prereq').textContent=node.requires&&!state.unlocked.includes(node.requires)?'Requiert : '+t.get(node.requires).name:node.minLevel&&t.level(state.xp)<node.minLevel?'Requiert : niveau '+node.minLevel:t.stats(state).points===0?'Aucun point disponible.':'Talent disponible';
       }
       $('talent-reset').disabled=state.unlocked.length===0;
     }
