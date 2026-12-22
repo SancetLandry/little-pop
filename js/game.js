@@ -6,8 +6,8 @@
   const {boards,save,sprites,catalog,audio,talents,surprises,procedural,effects:fx}=LittlePop;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state=save.load(reduced);
-  const talentState=talents.load();let talentUI=null,held=null,slideReadyAt=0;
-  const slideCooldown=1000;
+  const talentState=talents.load();let talentUI=null;
+  const pendingVisual=new Map();
   const popped=new Set(state.popped);
   let gold=new Set(state.gold),diamond=new Set(state.diamond),explosive=new Set(state.explosive);
   let cells=surprises.cellsFor(state.layout,state.event,state.generated),w=1,h=1,z=state.zoom,x=0,y=0;
@@ -30,7 +30,7 @@
     const progression=talents.stats(talentState);
     $('hud-level').textContent='Niv. '+progression.level;
     $('hud-talent-points').hidden=!progression.points;
-    $('hud-talent-points').textContent=progression.points;talentUI?.progress();updateSlideStatus(performance.now());
+    $('hud-talent-points').textContent=progression.points;talentUI?.progress();updatePowerStatus();
     $('minus').disabled=z<=.5;$('plus').disabled=z>=maxZoom()-1e-6;
   }
   function next(now){
@@ -48,7 +48,7 @@
       state.layout=boards.layouts.reduce((best,l,index)=>Math.abs(boards.cellsFor(index).length-count)<Math.abs(boards.cellsFor(best).length-count)?index:best,0);
     }else state.layout=state.bag.splice(classicIndex,1)[0];
     state.palette=boards.nextPalette(state.palette);
-    state.round++;finishSlide();popped.clear();complete=null;born=now;idles.clear();
+    state.round++;pendingVisual.clear();popped.clear();complete=null;born=now;idles.clear();
     cells=surprises.cellsFor(state.layout,state.event,state.generated);const specials=surprises.specials(cells.length,state.event,talents.bonuses(talentState));gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
     // À l'arrivée d'une grande planche, cadrage de jeu lisible plutôt que des bulles minuscules.
     z=Math.min(maxZoom(),state.generated?Math.max(z,.65/baseScale()):z);
@@ -83,7 +83,8 @@
   function draw(now){
     raf=0;
     if(complete!==null&&now-complete>=(reduced?180:fx.config.transition))next(now);
-    updateSlideStatus(now);
+    
+    for(const [i,at] of pendingVisual)if(now>=at)pendingVisual.delete(i);
     for(const [i,a] of idles){if(now-a.time>=a.duration||popped.has(i))idles.delete(i)}
     const s=scale();
     const shake=fx.shake(now,shakeAt,state.shake&&!drag);
@@ -98,7 +99,7 @@
       // Ne pas dessiner les bulles complètement hors du cadre.
       if(Math.abs(cell.x*s+x)>w/2+40*s||Math.abs(cell.y*s+y)>h/2+40*s)return;
       ctx.save();ctx.translate(cell.x,cell.y);
-      if(popped.has(i)){
+      if(popped.has(i)&&!pendingVisual.has(i)){
         if(finishing){
           const q=fx.completionProgress(elapsed,i,cells.length);
           ctx.globalAlpha=.25*(1-q);
@@ -128,7 +129,7 @@
     effects=effects.filter(r=>now-r.time<fx.config.reward);
     effects.forEach(r=>{if(Math.abs(r.x*s+x)<w/2+65*s&&Math.abs(r.y*s+y)<h/2+65*s)fx.renderPop(ctx,now,r,reduced,state.zen)});
     ctx.restore();
-    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||now<slideReadyAt)requestDraw();
+    if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||pendingVisual.size)requestDraw();
   }
   function resize(){
     w=Math.max(1,c.clientWidth);h=Math.max(1,c.clientHeight);
@@ -150,71 +151,47 @@
   function colorsFor(i){return state.event==='rainbow'?boards.palettes[paletteFor(i)]:catalog.get('skin',state.skin).colors||boards.palettes[state.palette]}
   function pop(i){
     if(i<0||popped.has(i)||complete!==null)return;
-    const now=performance.now(),chain=catalog.chain(cells,popped,explosive,i,boards.step);
-    if(!chain.length)return;
-    const bonus=talents.bonuses(talentState);
-    const normal=index=>!gold.has(index)&&!diamond.has(index)&&!explosive.has(index);
-    if(chain.length===1&&normal(i)&&bonus.double>0&&Math.random()<bonus.double){
-      const neighbors=cells.map((cell,index)=>({cell,index})).filter(({cell,index})=>index!==i&&!popped.has(index)&&normal(index)&&Math.hypot(cell.x-cells[i].x,cell.y-cells[i].y)<=boards.step*1.42);
-      if(neighbors.length)chain.push(neighbors[Math.floor(Math.random()*neighbors.length)].index);
+    const now=performance.now(),bonus=talents.bonuses(talentState);
+    const ready=!!bonus.power&&talentState.charge>=bonus.need;
+    const targets=ready?talents.targets(cells,popped,i,bonus,boards.step):[i];
+    const activated=ready&&targets.length>1;
+    const chain=[],seen=new Set(popped);
+    // Les cibles directes sont d'abord réservées, puis les explosives déclenchent
+    // leurs voisines sans compter de bulle deux fois.
+    for(const index of targets)if(!seen.has(index)){seen.add(index);chain.push(index)}
+    for(let k=0;k<chain.length;k++){
+      const index=chain[k];if(!explosive.has(index))continue;
+      const p=cells[index];
+      for(let j=0;j<cells.length;j++)if(!seen.has(j)&&Math.abs(cells[j].x-p.x)<=boards.step&&Math.abs(cells[j].y-p.y)<=boards.step){seen.add(j);chain.push(j)}
     }
+    if(!chain.length)return;
+    if(activated)talentState.charge=0;
+    else if(bonus.power)talentState.charge=Math.min(bonus.need,talentState.charge+1);
     talentState.xp+=chain.length;
     shakeAt=now;
     let soundSpecial='normal';
-    for(const index of chain){
+    let lastDelay=0;
+    for(const [order,index] of chain.entries()){
+      const delay=activated&&!reduced?Math.min(order,10)*22:0;lastDelay=Math.max(lastDelay,delay);
+      if(delay)pendingVisual.set(index,now+delay);
       popped.add(index);idles.delete(index);
       const special=gold.has(index)?'gold':diamond.has(index)?'diamond':explosive.has(index)?'explosive':'normal';
       if(index===i)soundSpecial=special;
       const reward=special==='gold'?catalog.goldReward:special==='diamond'?catalog.diamondReward:special==='normal'?talents.normalReward(talentState):1;
       const colors=special==='gold'?catalog.goldColors:special==='diamond'?catalog.diamondColors:special==='explosive'?catalog.explosiveColors:colorsFor(index);
-      effects.push({...cells[index],time:now,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
+      effects.push({...cells[index],time:now+delay,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
       state.money+=reward;
     }
-    audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial});
-    if(popped.size===cells.length){complete=now;audio.finish({volume:state.volume,muted:state.muted});}
+    audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial,stagger:activated?.042:.018});
+    if(popped.size===cells.length){complete=now+lastDelay;audio.finish({volume:state.volume,muted:state.muted,delay:lastDelay});}
     persist();updateHUD();requestDraw();return true;
   }
-  function updateSlideStatus(now){
-    const status=$('slide-status'),limit=talents.bonuses(talentState).slide;
-    status.hidden=!limit;
-    if(!limit)return;
-    const remaining=Math.max(0,slideReadyAt-now);
-    const label=remaining>0?'Glissé · '+(Math.ceil(remaining/100)/10).toFixed(1).replace('.',',')+' s':
-      held?held.remaining===0?'Glissé · Relâche le clic':'Glissé · '+held.remaining+'/'+limit:'Glissé · Prêt';
-    if(status.textContent!==label)status.textContent=label;
-  }
-  function startCooldown(){
-    slideReadyAt=performance.now()+slideCooldown;
-    if(held)held.cooldownStarted=true;
-    updateSlideStatus(performance.now());requestDraw();
-  }
-  function finishSlide(){
-    if(held?.usedSlide&&!held.cooldownStarted)startCooldown();
-    held=null;updateSlideStatus(performance.now());requestDraw();
-  }
-  // Chaque maintien autorise 3/4/5 pops manuels, sans délai entre eux.
-  function slideTo(a,b){
-    if(!held||held.remaining<=0||complete!==null)return;
-    if(!talents.bonuses(talentState).slide){finishSlide();return}
-    const s=scale(),ax=held.a,ay=held.b,dx=a-ax,dy=b-ay;
-    held.a=a;held.b=b;
-    if(dx*dx+dy*dy<.01)return;
-    const hits=[];
-    for(let i=0;i<cells.length;i++){
-      if(popped.has(i))continue;
-      const cx=w/2+x+cells[i].x*s,cy=h/2+y+cells[i].y*s;
-      const t=Math.max(0,Math.min(1,((cx-ax)*dx+(cy-ay)*dy)/(dx*dx+dy*dy)));
-      if(Math.hypot(ax+t*dx-cx,ay+t*dy-cy)<25*s)hits.push({i,t});
-    }
-    hits.sort((a,b)=>a.t-b.t);
-    for(const {i} of hits){
-      if(!held.remaining||complete!==null)break;
-      if(pop(i)){
-        held.remaining--;held.usedSlide=true;
-        if(!held.remaining)startCooldown();
-      }
-    }
-    updateSlideStatus(performance.now());
+  function updatePowerStatus(){
+    const status=$('power-status'),bonus=talents.bonuses(talentState);
+    status.hidden=!bonus.power;if(!bonus.power)return;
+    const ready=talentState.charge>=bonus.need;
+    status.textContent=talents.get(bonus.power).name+' · '+(ready?'Prêt !':Math.min(talentState.charge,bonus.need)+'/'+bonus.need);
+    status.classList.toggle('power-ready',ready);
   }
   function cursor(a,b){const i=hit(a,b);c.style.cursor=i>=0&&!popped.has(i)?'pointer':'default'}
   c.addEventListener('pointerdown',e=>{
@@ -222,16 +199,9 @@
     keyboardIndex=-1;
     if(e.button===2||e.pointerType==='touch'){
       if(down)return;
-      finishSlide();e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
+      e.preventDefault();down={a,b,lastA:a,lastB:b,x,y,id:e.pointerId,touch:e.pointerType==='touch'};
       drag=e.button===2;c.setPointerCapture(e.pointerId);if(drag)c.style.cursor='grabbing';
-    }else if(e.button===0&&!drag){e.preventDefault();
-      const hitPop=pop(hit(a,b)),limit=talents.bonuses(talentState).slide;
-      if(limit&&performance.now()>=slideReadyAt&&!held){
-        held={id:e.pointerId,a,b,remaining:limit-(hitPop?1:0),usedSlide:false,cooldownStarted:false};
-        c.setPointerCapture(e.pointerId);
-      }
-      cursor(a,b);updateSlideStatus(performance.now());
-    }
+    }else if(e.button===0&&!drag&&!down){e.preventDefault();pop(hit(a,b));cursor(a,b)}
     requestDraw();
   });
   c.addEventListener('pointermove',e=>{
@@ -241,21 +211,14 @@
       if(!down.touch&&!(e.buttons&2)){cancel();return}
       if(down.touch&&Math.hypot(a-down.a,b-down.b)>5)drag=true;
       if(drag){x=down.x+a-down.a;y=down.y+b-down.b;c.style.cursor='grabbing';requestDraw()}
-    }else{
-      if(held&&held.id===e.pointerId){
-        if(!(e.buttons&1)||(e.buttons&2))finishSlide();
-        else slideTo(a,b);
-      }
-      cursor(a,b);
-    }
+    }else cursor(a,b);
   });
   c.addEventListener('pointerup',e=>{
-    if(held&&held.id===e.pointerId)finishSlide();
     if(!down||down.id!==e.pointerId)return;
     const [a,b]=pos(e);if(down.touch&&!drag)pop(hit(a,b));
     cancel();cursor(a,b);requestDraw();
   });
-  function cancel(){finishSlide();down=null;drag=false;c.style.cursor='default'}
+  function cancel(){down=null;drag=false;c.style.cursor='default'}
   c.addEventListener('pointercancel',cancel);c.addEventListener('lostpointercapture',cancel);
   window.addEventListener('blur',cancel);
   document.addEventListener?.('visibilitychange',()=>{if(document.hidden)cancel()});
@@ -313,7 +276,7 @@
   $('zen').onclick=()=>{setZen(true);closeSettings();$('zen-exit').focus()};
   $('zen-exit').onclick=()=>setZen(false);
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&state.zen)setZen(false)});
-  talentUI=LittlePop.talentUI.init({state:talentState,onChange:()=>{finishSlide();persist();updateHUD();requestDraw()}});
+  talentUI=LittlePop.talentUI.init({state:talentState,onChange:()=>{persist();updateHUD();requestDraw()}});
   LittlePop.shop.init({state,reduced,onChange:()=>{persist();updateHUD();requestDraw()}});
   $('game').classList.toggle('zen',state.zen);$('zen').setAttribute('aria-pressed',String(state.zen));
   new ResizeObserver(resize).observe(c);

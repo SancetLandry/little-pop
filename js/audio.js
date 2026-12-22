@@ -74,13 +74,13 @@ LittlePop.audio=(()=>{
     }
     return buffers.get(key);
   }
-  function play(id,{volume=.65,count=1,special='normal',muted=false}={}){
+  function play(id,{volume=.65,count=1,special='normal',muted=false,stagger=.018}={}){
     if(muted||volume<=0||!ensure())return;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     const now=ctx.currentTime;
     const variant=(lastVariant+1+Math.floor(Math.random()*3))%4;lastVariant=variant;
     // Au plus 4 sons courts dans une réaction en chaîne, volume contrôlé.
-    const n=Math.min(4,Math.max(1,count));
+    const n=Math.min(stagger>.018?6:4,Math.max(1,count));
     for(let i=0;i<n;i++){
       try{
         while(voices.length>=12){const old=voices.shift();try{old.stop()}catch{}}
@@ -91,11 +91,11 @@ LittlePop.audio=(()=>{
         gain.gain.value=Math.max(0,Math.min(1,volume))*(i===0?1:.48)/Math.sqrt(n>1?1.4:1);
         source.connect(gain);gain.connect(master);voices.push(source);
         source.onended=()=>{voices=voices.filter(v=>v!==source);try{source.disconnect();gain.disconnect()}catch{}};
-        source.start(now+i*.018);
+        source.start(now+i*stagger);
       }catch{ /* Le jeu continue si l'audio est indisponible. */ }
     }
   }
-  function finish({volume=.65,muted=false}={}){
+  function finish({volume=.65,muted=false,delay=0}={}){
     if(muted||volume<=0||!ensure())return;
     if(ctx.state==='suspended')ctx.resume().catch(()=>{});
     try{
@@ -103,7 +103,7 @@ LittlePop.audio=(()=>{
       source.buffer=buffer('finish',0);gain.gain.value=volume*.55;
       source.connect(gain);gain.connect(master);
       source.onended=()=>{try{source.disconnect();gain.disconnect()}catch{}};
-      source.start(ctx.currentTime+.075);
+      source.start(ctx.currentTime+.075+delay/1000);
     }catch{}
   }
   return {samples,finishSamples,play,finish,profiles};

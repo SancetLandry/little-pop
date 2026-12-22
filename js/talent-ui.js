@@ -4,7 +4,7 @@ LittlePop.talentUI=(()=>{
   function init({state,onChange}){
     const $=id=>document.getElementById(id),t=LittlePop.talents;
     const dialog=$('talents-dialog'),tree=$('talent-tree'),message=$('talent-message');
-    let selected='slide1';
+    let selected='wave';
     const fmt=n=>n.toLocaleString('fr-FR');
     function progress(){
       const s=t.stats(state);
@@ -27,7 +27,7 @@ LittlePop.talentUI=(()=>{
           btn.setAttribute('aria-pressed',String(selected===n.id));
           const mark=document.createElement('span');mark.className='talent-mark';mark.textContent=acquired?(enabled?'✓':'Ⅱ'):(index+1);
           const name=document.createElement('strong');name.textContent=n.name;
-          const status=document.createElement('small');status.textContent=acquired?(enabled?'Actif':'Inactif'):state.unlocked.includes(t.get(n.id).requires)||!t.get(n.id).requires?'1 point':'Verrouillé';
+          const status=document.createElement('small');status.textContent=acquired?(enabled?(n.power?'Équipé':'Actif'):(n.power?'Acquis':'Inactif')):state.unlocked.includes(t.get(n.id).requires)||!t.get(n.id).requires?'1 point':'Verrouillé';
           btn.append(mark,name,status);btn.onclick=()=>{selected=n.id;message.textContent='';render();tree.querySelector('[data-talent="'+n.id+'"]')?.focus()};
           branch.append(btn);
         }
@@ -38,9 +38,9 @@ LittlePop.talentUI=(()=>{
       $('talent-effect').textContent=node.effect;
       const action=$('talent-action');
       if(acquired){
-        const ownOff=state.disabled.includes(selected);
-        action.textContent=ownOff?'Activer':'Désactiver';action.disabled=false;
-        $('talent-prereq').textContent=!t.active(state,selected)&&!ownOff?'Un talent précédent est désactivé.':'Acquis · gratuit à activer ou désactiver';
+        const enabled=t.active(state,selected);
+        action.textContent=node.power?(enabled?'Déséquiper':'Équiper'):(enabled?'Désactiver':'Activer');action.disabled=false;
+        $('talent-prereq').textContent=node.power?'Un seul pouvoir équipé à la fois.':'Acquis · gratuit à activer ou désactiver';
       }else{
         action.textContent='Débloquer · 1 point';action.disabled=!t.canUnlock(state,selected);
         $('talent-prereq').textContent=node.requires&&!state.unlocked.includes(node.requires)?'Requiert : '+t.get(node.requires).name:t.stats(state).points===0?'Aucun point disponible.':'Talent disponible';

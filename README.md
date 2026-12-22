@@ -1,6 +1,13 @@
-# PopIt! — v0.7.0
+# PopIt! — v0.8.0
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8 — Pouvoirs rechargeables
+
+- Les talents de glissement et double pop sont remplacés par des pouvoirs équipables : Onde (3 bulles), Croix (5), Nova (9), Balayage (7 en ligne). Les limites incluent la bulle ciblée, selon la disposition et les bulles restantes ; les explosions naturelles peuvent ajouter d'autres pops.
+- Un seul pouvoir équipé. Chaque clic valide recharge de 1, même lorsqu'il déclenche une explosion naturelle ; les bulles automatiques ne rechargent pas le pouvoir. À 25 clics, le prochain pop visant une zone contenant au moins une voisine déclenche la cascade ; la charge est conservée si aucune voisine n'est disponible et entre les planches. Pas de cooldown temporel. Écho ajoute jusqu'à 2 cibles proches ; Recharge ramène le seuil à 20.
+- Effets en cascade (22 ms par bulle, plafonnés à 220 ms), gains et XP attribués une seule fois, son échelonné. La préférence de réduction des mouvements reste respectée. Les talents Fortune restent disponibles et la redistribution est gratuite.
+- Nouveau stockage indépendant `popit.talents.v2` ; première migration depuis V1 : l'XP est conservée, tous les points sont rendus. Les anciens talents restent dans la sauvegarde V1 pour permettre un retour à V0.7 ; l'XP est synchronisée dans les deux sens. Aucun changement de la sauvegarde de planche, des cosmétiques ni de l'argent.
 
 ## V0.7 — Génération procédurale
 
@@ -35,7 +42,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.7.0. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.7.0 - generation procedurale`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.0. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.0 - pouvoirs rechargeables`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 

@@ -169,93 +169,58 @@ g.context.LittlePop.audio.play('classic',{muted:true});assert.equal(starts,4);
 g.context.LittlePop.audio.play('paper',{volume:.4});assert.equal(starts,5);
 console.log('OK : déclenchement audio, limitation des voix en chaîne et mute.');
 
-// V0.5 : points, sauvegarde indépendante, dépendances et plafond des bonus.
-storage.delete('popit.talents.v1');
-const fresh=g.context.LittlePop.save.load(false);
-Object.assign(fresh,{layout:0,popped:[],gold:[],diamond:[],explosive:[],zoom:1,money:0});
-storage.set('little-pop.v1',JSON.stringify(fresh));g=makeGame();
-const t=g.context.LittlePop.talents, ts=()=>JSON.parse(storage.get(t.key));
-assert.equal(t.level(99),1);assert.equal(t.level(100),2);assert.equal(t.level(249),2);assert.equal(t.level(250),3);assert.equal(t.threshold(4),450);
-assert.equal(ts().xp,0);g.click(0);g.click(0);assert.equal(ts().xp,1);
-let rich={version:1,xp:100,unlocked:[],disabled:[],bonusCarry:0};
-storage.set(t.key,JSON.stringify(rich));g=makeGame();
-g.el('talents-open').onclick();assert.equal(g.el('talents-dialog').open,true);
-assert.equal(g.el('talent-tree').children.length,3);assert.equal(g.el('talent-points').textContent,'1');
-g.el('talent-action').onclick();assert.deepEqual(ts().unlocked,['slide1']);assert.equal(g.state().money,1);
+// V0.8 : migration XP / remboursement, pouvoirs équipables, recharge manuelle.
+const t=g.context.LittlePop.talents,ts=()=>JSON.parse(storage.get(t.key));
+storage.delete(t.key);storage.set(t.oldKey,JSON.stringify({version:1,xp:450,unlocked:['slide1','double1','gold1'],disabled:[],bonusCarry:0}));
+const baselinePower=g.state();Object.assign(baselinePower,{layout:0,event:null,generated:null,popped:[],gold:[],diamond:[],explosive:[],zoom:1,money:0,round:1});
+storage.set('little-pop.v1',JSON.stringify(baselinePower));g=makeGame();
+assert.equal(ts().xp,450);assert.deepEqual(ts().unlocked,[]);assert.equal(t.stats(ts()).points,3);
+assert.equal(t.level(99),1);assert.equal(t.level(100),2);assert.equal(t.level(250),3);
+g.el('talents-open').onclick();g.el('talent-action').onclick();assert.deepEqual(ts().unlocked,['wave']);assert.equal(ts().equipped,'wave');
 g.el('talents-close').onclick();
-assert.equal(g.context.LittlePop.talents.bonuses(ts()).slide,3);
 function coord(i){
- const s=g.state(),b=g.context.LittlePop.boards,l=b.layouts[s.layout],p=b.cellsFor(s.layout)[i];
- const sc=Math.min(1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
+ const s=g.state(),b=g.context.LittlePop.surprises,l=b.layoutFor(s.layout,s.event,s.generated),p=b.cellsFor(s.layout,s.event,s.generated)[i];
+ const sc=Math.min(s.event==='giant'?2.8:1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
  return {clientX:650+p.x*sc,clientY:330+p.y*sc};
 }
-g.click(1);g.emit('pointermove',coord(2));assert.equal(ts().xp,102);
-g.emit('pointermove',coord(3));assert.equal(ts().xp,103);
-g.emit('pointermove',coord(4));assert.equal(ts().xp,103);
-g.advance(1500);g.emit('pointermove',coord(4));assert.equal(ts().xp,103);
-g.emit('pointerup',{buttons:0});
-g=makeGame();assert.equal(ts().xp,103);assert.equal(g.state().money,4);
-g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().xp,103);
-rich={version:1,xp:10000,unlocked:[],disabled:[],bonusCarry:0};
-assert.equal(t.unlock(rich,'slide2'),false);
-for(const n of t.nodes)assert.equal(t.unlock(rich,n.id),true);
-assert.equal(t.bonuses(rich).slide,5);assert.equal(t.bonuses(rich).double,.15);
+g.click(0);g.emit('pointermove',coord(5));g.advance(500);assert.equal(ts().charge,1);assert.equal(g.state().money,1);
+g.click(0);assert.equal(ts().charge,1);
+for(let i=1;i<25;i++)g.click(i);
+assert.equal(ts().charge,25);assert.equal(g.state().money,25);assert.ok(g.el('power-status').textContent.includes('Prêt'));
+g=makeGame();assert.equal(ts().charge,25);
+g.click(28);assert.equal(g.state().money,28);assert.equal(ts().charge,0);assert.equal(ts().xp,478);
+g.click(28);assert.equal(g.state().money,28);assert.equal(ts().charge,0);
+assert.equal(JSON.parse(storage.get(t.oldKey)).xp,478);
+const rich={version:2,xp:10000,unlocked:[],disabled:[],equipped:null,charge:0,bonusCarry:0};
+assert.equal(t.unlock(rich,'cross'),false);for(const n of t.nodes)assert.equal(t.unlock(rich,n.id),true);
+assert.equal(t.bonuses(rich).power,'line');assert.equal(t.bonuses(rich).need,20);assert.equal(t.bonuses(rich).echo,true);
 assert.equal(t.bonuses(rich).goldChance,.011);assert.equal(t.bonuses(rich).diamondChance,.0017);
 assert.equal(Array.from({length:20},()=>t.normalReward(rich)).reduce((a,b)=>a+b),21);
-t.toggle(rich,'slide1');assert.equal(t.bonuses(rich).slide,0);t.toggle(rich,'slide1');assert.equal(t.bonuses(rich).slide,5);
-const testBase=g.state();Object.assign(testBase,{popped:[],money:0,gold:[],diamond:[],explosive:[]});
-storage.set('little-pop.v1',JSON.stringify(testBase));storage.set(t.key,JSON.stringify(rich));g=makeGame();
-vm.runInContext('Math.random=()=>0',g.context);g.click(0);assert.equal(g.state().popped.length,2);assert.equal(ts().xp,10002);
-assert.equal(g.state().money,2);assert.equal(g.state().version,3);
-assert.deepEqual(Array.from(g.context.LittlePop.catalog.freshSpecials(2,[],null,{goldChance:.011}).gold),[0,1]);
-vm.runInContext('Math.random=()=>0.0105',g.context);
-assert.equal(g.context.LittlePop.catalog.freshSpecials(2,[],null,{goldChance:.011}).gold.length,2);
-assert.equal(g.context.LittlePop.catalog.freshSpecials(2).gold.length,0);
-console.log('OK : XP unique, seuils, UI talents, pop glissé limité, double pop, dépendances, bonus, redistribution et sauvegarde V3 indépendante.');
-
-// V0.5.2 : quota par maintien, recharge, arrêt même après expiration.
-const sweep=g.state();
-Object.assign(sweep,{layout:0,popped:[],money:0,gold:[],diamond:[],explosive:[],zoom:1});
-function slideGame(unlocked,disabled=[]){
- storage.set('little-pop.v1',JSON.stringify(sweep));
- storage.set(t.key,JSON.stringify({version:1,xp:10000,unlocked,disabled,bonusCarry:0}));
- return makeGame();
+t.toggle(rich,'nova');assert.equal(t.bonuses(rich).power,'nova');t.toggle(rich,'nova');assert.equal(t.bonuses(rich).power,null);
+t.toggle(rich,'echo');assert.equal(t.bonuses(rich).echo,false);assert.equal(t.bonuses(rich).need,25);t.toggle(rich,'echo');
+for(const [id,n] of [['wave',3],['cross',5],['nova',9],['line',7]]){
+ const cells=Array.from({length:49},(_,i)=>({x:(i%7)*54,y:Math.floor(i/7)*54}));
+ assert.equal(t.targets(cells,new Set(),24,{power:id,echo:false}).length,n);
+ assert.equal(t.targets(cells,new Set(),24,{power:id,echo:true}).length,n+2);
 }
-for(const limit of [3,4,5]){
- g=slideGame(['slide1','slide2','slide3'].slice(0,limit-2));
- g.click(0);g.emit('pointermove',coord(5));
- assert.equal(g.state().popped.length,limit);
- assert.equal(g.state().money,limit);
- assert.ok(g.el('slide-status').textContent.includes('1,0 s'));
- g.advance(1100);g.emit('pointermove',coord(11));assert.equal(g.state().money,limit);
- g.emit('pointerup',{buttons:0});
- g.click(6);g.emit('pointermove',coord(11));assert.equal(g.state().money,limit*2);
- g.emit('pointerup',{buttons:0});
- // Le clic normal reste disponible pendant la recharge.
- g.click(12);g.emit('pointermove',coord(17));assert.equal(g.state().money,limit*2+1);
- g.advance(1100);g.emit('pointermove',coord(18));assert.equal(g.state().money,limit*2+1);
- g.emit('pointerup',{buttons:0});
- g.click(18);g.emit('pointermove',coord(23));assert.equal(g.state().money,limit*3+1);
- g.emit('pointerup',{buttons:0});
+// The 6x6 board has at most six in a horizontal line. Use a central target.
+for(const [id,n] of [['wave',3],['cross',5],['nova',9],['line',6]]){
+ storage.set('little-pop.v1',JSON.stringify(baselinePower));
+ storage.set(t.key,JSON.stringify({...rich,equipped:id,disabled:['echo'],charge:25}));g=makeGame();
+ g.click(14);assert.equal(g.state().money,n);assert.equal(ts().charge,0);
+ assert.equal(g.state().popped.length,n);g.advance(300);
+ g.emit('pointermove',coord(4));assert.equal(g.state().money,n);
 }
-// Relâcher avant le quota déclenche la recharge si le talent a servi.
-g=slideGame(['slide1']);
-g.click(0);g.emit('pointermove',coord(1));g.emit('pointerup',{buttons:0});
-assert.equal(g.state().money,2);
-g.click(2);g.emit('pointermove',coord(5));assert.equal(g.state().money,3);
-g.emit('pointerup',{buttons:0});g.advance(1000);
-g.click(6);g.emit('pointermove',coord(11));assert.equal(g.state().money,6);
-g.emit('pointerup',{buttons:0});
-// Sans talent, et avec talent désactivé : jamais de glissement.
-for(const [unlocked,disabled] of [[[],[]],[['slide1'],['slide1']]]){
- g=slideGame(unlocked,disabled);g.click(0);g.emit('pointermove',coord(5));g.advance(2000);
- assert.equal(g.state().money,1);g.emit('pointerup',{buttons:0});
- g.click(1);assert.equal(g.state().money,2);g.emit('pointerup',{buttons:0});
- g.emit('pointerdown',{button:2,buttons:2,...coord(4)});
- g.emit('pointermove',{buttons:2,...coord(5)});g.emit('pointerup',{button:2,buttons:0,...coord(5)});
- assert.equal(g.state().money,2);
-}
-console.log('OK : quotas 3/4/5 instantanés, recharge 1 s, clic individuel disponible, arrêt jusqu’au prochain maintien, talent désactivé et clic droit.');
+// Une explosion naturelle ajoute ses voisines mais ne recharge qu'une fois.
+storage.set('little-pop.v1',JSON.stringify({...baselinePower,explosive:[7]}));
+storage.set(t.key,JSON.stringify({...rich,equipped:'wave',disabled:['echo'],charge:0}));g=makeGame();
+g.click(7);assert.equal(g.state().popped.length,9);assert.equal(ts().charge,1);
+// Si la dernière bulle n'a aucune voisine, la charge est gardée entre les planches.
+storage.set('little-pop.v1',JSON.stringify({...baselinePower,popped:Array.from({length:35},(_,i)=>i)}));
+storage.set(t.key,JSON.stringify({...rich,equipped:'wave',disabled:['echo'],charge:25}));g=makeGame();
+g.click(35);assert.equal(ts().charge,25);g.advance(441);assert.equal(ts().charge,25);
+g.el('talents-open').onclick();g.el('talent-reset').onclick();assert.deepEqual(ts().unlocked,[]);assert.equal(ts().equipped,null);assert.equal(ts().charge,0);
+console.log('OK : XP conservée, points rendus, 4 pouvoirs exclusifs, charge par clic, cascade, Écho, aucune action au maintien, reprise et redistribution.');
 
 // V0.6 : tirage exclusif et seuils exacts, planches événementielles et rechargement.
 const sp=g.context.LittlePop.surprises;

@@ -7,19 +7,19 @@
   <meta name="description" content="PopIt!, un petit jeu de bulles sans pression.">
   <title>PopIt!</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=070">
-  <script defer src="js/boards.js?v=070"></script>
-  <script defer src="js/catalog.js?v=070"></script>
-  <script defer src="js/procedural.js?v=070"></script>
-  <script defer src="js/surprises.js?v=070"></script>
-  <script defer src="js/save.js?v=070"></script>
-  <script defer src="js/sprites.js?v=070"></script>
-  <script defer src="js/effects.js?v=070"></script>
-  <script defer src="js/audio.js?v=070"></script>
-  <script defer src="js/shop.js?v=070"></script>
-  <script defer src="js/talents.js?v=070"></script>
-  <script defer src="js/talent-ui.js?v=070"></script>
-  <script defer src="js/game.js?v=070"></script>
+  <link rel="stylesheet" href="style.css?v=080">
+  <script defer src="js/boards.js?v=080"></script>
+  <script defer src="js/catalog.js?v=080"></script>
+  <script defer src="js/procedural.js?v=080"></script>
+  <script defer src="js/surprises.js?v=080"></script>
+  <script defer src="js/save.js?v=080"></script>
+  <script defer src="js/sprites.js?v=080"></script>
+  <script defer src="js/effects.js?v=080"></script>
+  <script defer src="js/audio.js?v=080"></script>
+  <script defer src="js/shop.js?v=080"></script>
+  <script defer src="js/talents.js?v=080"></script>
+  <script defer src="js/talent-ui.js?v=080"></script>
+  <script defer src="js/game.js?v=080"></script>
 </head>
 <body>
   <main class="game" id="game">
@@ -50,7 +50,7 @@
     <section class="play-panel" aria-label="Zone de jeu">
       <div class="board-header">
         <div class="board-name" id="board-name">Le carré</div>
-        <div class="board-meta"><span id="round">PLANCHE N° 01</span><span class="meta-dot" aria-hidden="true">·</span><span id="count">0 / 36</span><span id="slide-status" hidden></span></div>
+        <div class="board-meta"><span id="round">PLANCHE N° 01</span><span class="meta-dot" aria-hidden="true">·</span><span id="count">0 / 36</span><span id="power-status" hidden></span></div>
       </div>
       <div class="canvas-wrap">
         <canvas id="board" aria-label="Planche de bulles. Cliquez sur les bulles pour les éclater." tabindex="0"></canvas>
@@ -86,10 +86,10 @@
       <div class="talent-level-info"><strong id="talent-level">Niv. 1</strong><progress id="talent-progress" value="0" max="100"></progress><small id="talent-xp">0 / 100 XP</small></div>
       <div class="talent-point-box"><span><span aria-hidden="true">◆</span> <strong id="talent-points">0</strong></span><small>Points disponibles</small></div>
     </div>
-    <p class="talent-hint">1 bulle = 1 XP. Chaque niveau rapporte 1 point.</p>
+    <p class="talent-hint">1 bulle = 1 XP. Chaque niveau rapporte 1 point. Équipe un seul pouvoir : les clics normaux le rechargent.</p>
     <div id="talent-tree" class="talent-tree"></div>
     <div class="talent-details">
-      <div><h3 id="talent-selected">Pop glissé</h3><p id="talent-effect"></p><small id="talent-prereq"></small></div>
+      <div><h3 id="talent-selected">Onde de choc</h3><p id="talent-effect"></p><small id="talent-prereq"></small></div>
       <button id="talent-action" type="button">Débloquer · 1 point</button>
     </div>
     <div class="talents-footer"><button id="talent-reset" type="button">Redistribuer les points</button><span id="talent-message" role="status"></span></div>

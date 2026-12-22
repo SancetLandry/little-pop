@@ -30,6 +30,7 @@ LittlePop.effects = (() => {
     ctx.lineTo(x-s*.2,y+s);ctx.lineTo(x+s*.8,y-s*.2);ctx.lineTo(x+s*.1,y-s*.2);ctx.closePath();ctx.fill();
   }
   function renderPop(ctx,now,r,reduced,hideReward=false) {
+    if(now<r.time)return;
     const t=Math.max(0,now-r.time);
     if(t>=config.reward) return;
     if(t<config.pop&&!reduced) {
