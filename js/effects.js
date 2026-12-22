@@ -1,7 +1,7 @@
 /* Micro-animations, effets cosmétiques et récompenses. */
 'use strict';
 LittlePop.effects = (() => {
-  const config={pop:180,reward:320,shake:50,shakeAmount:.8,transition:180,appear:110,idleMax:7};
+  const config={pop:180,reward:320,shake:50,shakeAmount:.8,transition:440,appear:110,idleMax:7};
   function shake(now,last,enabled) {
     const t=now-last;
     if(!enabled||t<0||t>=config.shake) return {x:0,y:0,active:false};
@@ -67,5 +67,21 @@ LittlePop.effects = (() => {
     const y=r.y-9-(reduced?0:14*q);
     ctx.strokeText(label,r.x,y);ctx.fillText(label,r.x,y);ctx.restore();
   }
-  return {config,shake,idleTransform,renderPop,star};
+  function completionProgress(elapsed,i,count){
+    // L'onde parcourt la planche dans l'ordre de lecture, puis se dissipe.
+    return Math.max(0,Math.min(1,(elapsed-(i/Math.max(1,count-1))*170)/260));
+  }
+  function renderCompletion(ctx,q,colors){
+    if(q<=0||q>=1)return;
+    const ease=1-(1-q)**2;
+    ctx.globalAlpha=Math.sin(Math.PI*q)*.38;
+    ctx.strokeStyle=colors[1];ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.arc(0,0,15+12*ease,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle=colors[2];
+    for(let j=0;j<3;j++){
+      const a=j*2.094+1,d=20+14*ease;
+      ctx.fillRect(Math.cos(a)*d,Math.sin(a)*d,2.4*(1-q),2.4*(1-q));
+    }
+  }
+  return {config,shake,idleTransform,renderPop,star,completionProgress,renderCompletion};
 })();

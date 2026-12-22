@@ -1,6 +1,22 @@
-# PopIt! — v0.5.2
+# PopIt! — v0.7.0
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.7 — Génération procédurale
+
+- Environ 80 % des nouvelles planches sont générées (90 % après 50 planches terminées) : galets, losanges, fleurs, anneaux, vagues, archipels, spirales et papillons. Les 20 formes classiques restent présentes dans un cycle, mais les grandes formes ne peuvent apparaître avant le palier correspondant. Les surprises V0.6 sont conservées.
+- Taille cible selon le nombre de planches terminées : 0–10 : 25–50 ; 11–25 : 40–100 ; 26–50 : 70–150 ; 51–100 : 100–250 ; 101–200 : 150–500 ; 201+ : 200–1000 bulles. À partir de 20 planches, environ 12 % des générations sont de petites respirations (20–40 bulles).
+- Zoom adaptatif jusqu'à 1200 % lorsque nécessaire, cadrage initial plus lisible sur une grande nouvelle forme ; clic droit pour se déplacer, retour à 100 % avec le bouton existant. Pas de scrollbar.
+- Le masque exact est sauvegardé dans le champ facultatif `generated` de la V3 : forme, bulles poppées et spéciales sont reprises. Les pièces, talents et cosmétiques précédents restent. En revenant à une version antérieure, une planche procédurale en cours peut être remplacée par une planche classique d'une taille proche ; les gains déjà enregistrés restent.
+- Aucun éditeur de planches personnalisées, aucune modification du design ou des talents.
+
+## V0.6 — Surprises, sons et transitions
+
+- Le style pixel art, les contrôles, les talents et la boutique sont inchangés.
+- Sur chaque nouvelle planche, un seul événement peut être tiré : arc-en-ciel 5 %, trésor doré 0,1 %, bulles géantes 2 %, cristallerie 0,5 %, feu d’artifice 1 %, forme secrète 1 %. Aucun événement n'est annoncé avant son apparition. L'arc-en-ciel remplace provisoirement le skin normal. Le trésor doré contient exclusivement des bulles dorées ; la cristallerie contient au moins 6 % de diamants et le feu d'artifice au moins 14 % d'explosives si la place le permet. Deux événements utilisent une forme spéciale sans consommer la planche ordinaire suivante.
+- 6 packs sonores retravaillés, 4 variantes par pack, sons distincts pour les trois bulles spéciales, son de transition. Les sons restent des synthèses originales de bruit filtré et de résonances courtes (pas d'enregistrements réels).
+- À la fin d'une planche : onde, disparition progressive des emplacements et particules, puis nouvelle planche. 440 ms + 110 ms d'apparition. En réduction des mouvements : 180 ms sans onde.
+- Sauvegarde V3 conservée. Le champ facultatif `event` garde la surprise courante après rechargement. Un retour à V0.5.2 conserve argent et talents mais peut faire redevenir la planche secrète ou géante une planche normale (nombre de bulles identique).
 
 ## V0.5.2 — Pop glissé par série
 
@@ -19,7 +35,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.5.2. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.5.2 - glissement par serie`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.7.0. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.7.0 - generation procedurale`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 
@@ -75,7 +91,7 @@ Ouvrez ensuite http://localhost:8000. Si Python n'est pas installé, utilisez pa
 - Clavier : Tab jusqu'au canvas, flèches pour passer entre les bulles intactes, Entrée/Espace pour pop.
 - Roue crantée : micro screen shake, bulles vivantes et mode Zen.
 
-Chaque planche terminée donne automatiquement la suivante. Les vingt formes sont tirées dans un ordre aléatoire sans répétition avant la fin d'un cycle, avec six palettes aléatoires (pas deux fois la même couleur de suite). La caméra se recentre et conserve le zoom.
+Chaque planche terminée donne automatiquement la suivante. Les formes procédurales alternent avec les vingt formes classiques tirées dans un cycle et des événements rares, avec six palettes aléatoires (pas deux fois la même couleur de suite). La caméra se recentre et conserve le zoom.
 
 La progression (pièces, planche, bulles éclatées, ordre du cycle, paramètres et zoom) est sauvegardée dans le stockage local du navigateur. Les données ne sont pas synchronisées entre appareils et le changement d'adresse du site crée un nouveau stockage. Effacer les données du site efface la progression. Pour les fichiers ouverts directement, la persistance dépend du navigateur.
 
@@ -95,6 +111,8 @@ Attention : un dépôt public et une publication rendent le code et le jeu acces
 
 - `index.html` : structure, commandes et textes.
 - `style.css` : apparence et adaptation à la taille de l'écran.
+- `js/procedural.js` : générateur de masques, tailles progressives et validation.
+- `js/surprises.js` : événements rares exclusifs, formes spéciales et raretés enrichies.
 - `js/catalog.js` : prix, skins, effets, sons, rareté et économie.
 - `js/audio.js` : synthèse et lecture audio avec variations.
 - `js/shop.js` : boutique, prévisualisations, achat et équipement.

@@ -2,7 +2,7 @@
 'use strict';
 const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
 const storage=new Map();
-function makeGame(){
+function makeGame(event=null,generate=false){
  let now=1000,frame=null,timers=[];
  const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)});
  const elements=new Map();
@@ -20,16 +20,18 @@ function makeGame(){
    requestAnimationFrame:f=>(frame=f,1),cancelAnimationFrame(){},setTimeout:(f,ms)=>(timers.push({f,ms}),timers.length),clearTimeout:()=>{},
    ResizeObserver:class{observe(){}},addEventListener(){}};
  context.window=context;vm.createContext(context);
- for(const file of ['boards','catalog','save','sprites','effects','audio','shop','talents','talent-ui','game'])
-   vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',file+'.js'),'utf8'),context,{filename:file+'.js'});
+ for(const file of ['boards','catalog','procedural','surprises','save','sprites','effects','audio','shop','talents','talent-ui','game'])
+   {vm.runInContext(fs.readFileSync(path.join(__dirname,'..','js',file+'.js'),'utf8'),context,{filename:file+'.js'});
+   if(file==='procedural'){context.LittlePop.procedural.shouldGenerate=()=>generate;context.LittlePop.procedural.classicIndex=()=>0;}
+   if(file==='surprises'){context.LittlePop.surprises.originalRoll=context.LittlePop.surprises.roll;context.LittlePop.surprises.roll=()=>event;}}
  function advance(ms){now+=ms;const f=frame;frame=null;if(f)f(now);}
  advance(1);
  const state=()=>JSON.parse(storage.get('little-pop.v1'));
  const canvas=el('board');
  const emit=(type,props)=>canvas.events[type]({clientX:650,clientY:330,button:0,buttons:1,pointerId:1,pointerType:'mouse',preventDefault(){},...props});
  function click(i){
-   const s=state(), l=context.LittlePop.boards.layouts[s.layout], p=context.LittlePop.boards.cellsFor(s.layout)[i];
-   const scale=Math.min(1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
+   const s=state(), l=context.LittlePop.surprises.layoutFor(s.layout,s.event,s.generated), p=context.LittlePop.surprises.cellsFor(s.layout,s.event,s.generated)[i];
+   const scale=Math.min(s.event==='giant'?2.8:1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
    emit('pointerdown',{clientX:650+p.x*scale,clientY:330+p.y*scale});
  }
  return {state,advance,el,emit,click,context};
@@ -50,7 +52,7 @@ for(let round=1;round<=totalLayouts+1;round++){
  const n=g.context.LittlePop.boards.cellsFor(before.layout).length;
  for(let i=0;i<n;i++)if(!before.popped.includes(i))g.click(i);
  assert.equal(g.state().money,before.money+n-before.popped.length+9*before.gold.filter(i=>!before.popped.includes(i)).length+49*before.diamond.filter(i=>!before.popped.includes(i)).length);
- assert.equal(g.state().popped.length,n);g.advance(181);assert.equal(g.state().round,round+1);
+ assert.equal(g.state().popped.length,n);g.advance(441);assert.equal(g.state().round,round+1);
 }
 assert.equal(seen.size,totalLayouts);
 g.el('life').checked=false;g.el('life').onchange();assert.equal(g.state().life,false);
@@ -254,3 +256,64 @@ for(const [unlocked,disabled] of [[[],[]],[['slide1'],['slide1']]]){
  assert.equal(g.state().money,2);
 }
 console.log('OK : quotas 3/4/5 instantanés, recharge 1 s, clic individuel disponible, arrêt jusqu’au prochain maintien, talent désactivé et clic droit.');
+
+// V0.6 : tirage exclusif et seuils exacts, planches événementielles et rechargement.
+const sp=g.context.LittlePop.surprises;
+let offset=0;
+for(const event of sp.events){
+ assert.equal(sp.originalRoll(()=>offset+event.chance/2),event.id);offset+=event.chance;
+}
+assert.equal(sp.originalRoll(()=>.999),null);
+const baseline=g.state();
+Object.assign(baseline,{layout:0,event:null,popped:Array.from({length:35},(_,i)=>i),gold:[],diamond:[],explosive:[],money:0,round:1,zoom:1});
+for(const event of sp.events){
+ storage.set('little-pop.v1',JSON.stringify(baseline));storage.delete(t.key);g=makeGame(event.id);
+ g.click(35);assert.equal(g.state().money,1);assert.equal(g.state().round,1);
+ g.advance(400);assert.equal(g.state().round,1);
+ g.advance(41);const state=g.state();assert.equal(state.round,2);assert.equal(state.event,event.id);
+ const n=g.context.LittlePop.surprises.cellsFor(state.layout,state.event).length;
+ assert.equal(new Set([...state.gold,...state.diamond,...state.explosive]).size,state.gold.length+state.diamond.length+state.explosive.length);
+ if(event.id==='golden')assert.equal(state.gold.length,n);
+ if(event.id==='diamond')assert.ok(state.diamond.length>=Math.ceil(n*.06));
+ if(event.id==='explosive')assert.ok(state.explosive.length>=Math.ceil(n*.14));
+ if(event.id==='secret')assert.equal(n,36);
+ if(event.id==='giant')assert.equal(n,16);
+ g=makeGame();assert.deepEqual(g.state(),state);
+ g.click(0);assert.ok(g.state().money>1);assert.ok(g.state().popped.includes(0));
+}
+const endSound=audio.finishSamples(44100);
+assert.equal(endSound[0],0);assert.equal(endSound[endSound.length-1],0);assert.ok(endSound.every(Number.isFinite));
+assert.ok(Math.max(...endSound.map(Math.abs))<.35);
+console.log('OK : 6 surprises exclusives, gains, sauvegarde/reprise, animation 440 ms, son de transition doux.');
+
+// V0.7 : plusieurs milliers de formes testées, limites et sauvegarde exacte.
+const proc=g.context.LittlePop.procedural;
+let seed=24711;
+const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+const signatures2=new Set(),kinds=new Set();
+for(const completed of [0,11,26,51,101,201,999]){
+ const [min,max]=proc.limits(completed);
+ for(let i=0;i<180;i++){
+  const shape=proc.generate(completed,rand),n=shape.rows.join('').replace(/0/g,'').length;
+  assert.ok(proc.validate(shape));assert.ok(n>=min&&n<=max||completed>=20&&n>=20&&n<=40);
+  assert.ok(shape.rows[0].includes('1')&&shape.rows.at(-1).includes('1'));
+  assert.ok(shape.rows.some(r=>r[0]==='1')&&shape.rows.some(r=>r.at(-1)==='1'));
+  signatures2.add(shape.rows.join('/'));kinds.add(shape.kind);
+ }
+}
+assert.equal(kinds.size,8);assert.ok(signatures2.size>1100);
+assert.equal(proc.target(201,()=>.99999),1000);
+assert.equal(proc.target(201,()=>0),20);
+assert.equal(proc.validate({kind:'ring',rows:['11111','xx000']}),null);
+const huge=JSON.parse(JSON.stringify(proc.generate(201,()=>.99999)));assert.equal(huge.rows.join('').replace(/0/g,'').length,1000);
+const beforeHuge={...baseline,round:202,event:null,generated:huge,layout:19,popped:[],gold:[],diamond:[],explosive:[],zoom:1};
+storage.set('little-pop.v1',JSON.stringify(beforeHuge));storage.delete(t.key);g=makeGame(null,true);
+assert.equal(g.el('count').textContent,'0 / 1000');assert.deepEqual(g.state().generated,huge);
+g.el('plus').onclick();g.el('fit').onclick();
+g.click(0);assert.equal(g.state().money,1);g=makeGame(null,true);assert.deepEqual(g.state().popped,[0]);assert.deepEqual(g.state().generated,huge);
+// Complete a generated board, preserving actual mask and generating a new one.
+for(let i=1;i<1000;i++)g.click(i);
+assert.equal(g.state().money,1000);assert.equal(g.state().popped.length,1000);
+g.advance(441);assert.equal(g.state().round,203);assert.ok(g.state().generated);assert.notDeepEqual(g.state().generated,huge);
+g=makeGame(null,true);assert.ok(g.state().generated);assert.equal(g.state().money,1000);
+console.log('OK : 1260 générations, 8 familles, 1000 bulles réelles, gains exacts, nouvelle planche et rechargement.');

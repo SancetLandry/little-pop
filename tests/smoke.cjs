@@ -10,8 +10,8 @@ const assert = require('node:assert/strict');
  await page.goto(process.env.TEST_URL||'http://127.0.0.1:8765');
  const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('little-pop.v1')));
  const coord=async(i)=>page.evaluate(i=>{
-   const s=JSON.parse(localStorage.getItem('little-pop.v1')), b=LittlePop.boards, c=document.getElementById('board'),r=c.getBoundingClientRect(), l=b.layouts[s.layout];
-   const p=b.cellsFor(s.layout)[i],sc=Math.min(1.65,(r.width-18)/(l.rows[0].length*54),(r.height-18)/(l.rows.length*54))*s.zoom;
+   const s=JSON.parse(localStorage.getItem('little-pop.v1')), b=LittlePop.boards, c=document.getElementById('board'),r=c.getBoundingClientRect(), l=LittlePop.surprises.layoutFor(s.layout,s.event,s.generated);
+   const p=LittlePop.surprises.cellsFor(s.layout,s.event,s.generated)[i],sc=Math.min(s.event==='giant'?2.8:1.65,(r.width-18)/(l.rows[0].length*54),(r.height-18)/(l.rows.length*54))*s.zoom;
    return {x:r.left+r.width/2+p.x*sc,y:r.top+r.height/2+p.y*sc};
  },i);
  await page.locator('#settings-open').click();
@@ -30,16 +30,17 @@ const assert = require('node:assert/strict');
  for(let r=1;r<=9;r++){
   const before=await state();
   assert.equal(before.round,r);
-  assert.notEqual(before.layout,last);
+  if(!before.generated&&!['secret','giant'].includes(before.event)){assert.ok(!seen.has(before.layout));seen.add(before.layout)}
   assert.notEqual(before.palette,previousPalette);
   last=before.layout;previousPalette=before.palette;
-  if(r<=8){assert.ok(!seen.has(last));seen.add(last)}
-  const n=await page.evaluate(i=>LittlePop.boards.cellsFor(i).length,before.layout);
+
+  await page.locator('#fit').click();
+  const n=await page.evaluate(s=>LittlePop.surprises.cellsFor(s.layout,s.event,s.generated).length,before);
   for(let i=0;i<n;i++){const current=await state();if(current.round!==r)break;if(current.popped.includes(i))continue;const p=await coord(i);await page.mouse.click(p.x,p.y)}
   await page.waitForFunction(r=>JSON.parse(localStorage.getItem('little-pop.v1')).round===r+1,r);
   assert.equal((await state()).money,before.money+n-before.popped.length+9*before.gold.filter(i=>!before.popped.includes(i)).length+49*before.diamond.filter(i=>!before.popped.includes(i)).length);
  }
- assert.equal(seen.size,8);
+ assert.ok(seen.size>=1);
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth||document.documentElement.scrollHeight>innerHeight),false);
  await page.evaluate(()=>{const s=JSON.parse(localStorage.getItem('little-pop.v1'));s.money=1000;localStorage.setItem('little-pop.v1',JSON.stringify(s))});await page.reload();
  await page.locator('#shop-open').click();
@@ -64,6 +65,6 @@ const assert = require('node:assert/strict');
  await phone.touchscreen.tap(box.x+box.width/2-135*s,box.y+box.height/2-135*s);
  assert.equal(await phone.locator('#money').innerText(),String(phoneReward));
  await phone.screenshot({path:process.env.MOBILE_SCREENSHOT||'mobile.png'});
- console.log('OK : 9 transitions, 8 formes uniques, palettes distinctes, compteur, sauvegarde, zoom, déplacement, tactile, aucun débordement ni erreur JS.');
+ console.log('OK : 9 transitions, formes ordinaires uniques et surprises possibles, palettes distinctes, compteur, sauvegarde, zoom, déplacement, tactile, aucun débordement ni erreur JS.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

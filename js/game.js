@@ -3,14 +3,14 @@
 (() => {
   const $=id=>document.getElementById(id);
   const c=$('board'),ctx=c.getContext('2d');
-  const {boards,save,sprites,catalog,audio,talents,effects:fx}=LittlePop;
+  const {boards,save,sprites,catalog,audio,talents,surprises,procedural,effects:fx}=LittlePop;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const state=save.load(reduced);
   const talentState=talents.load();let talentUI=null,held=null,slideReadyAt=0;
   const slideCooldown=1000;
   const popped=new Set(state.popped);
   let gold=new Set(state.gold),diamond=new Set(state.diamond),explosive=new Set(state.explosive);
-  let cells=boards.cellsFor(state.layout),w=1,h=1,z=state.zoom,x=0,y=0;
+  let cells=surprises.cellsFor(state.layout,state.event,state.generated),w=1,h=1,z=state.zoom,x=0,y=0;
   let down=null,drag=false,complete=null,born=null,raf=0,shakeAt=-1000,effects=[],idles=new Map(),idleTimer=0;
   let keyboardIndex=-1;
   $('shake').checked=state.shake;
@@ -25,29 +25,44 @@
     $('money').textContent=state.money.toLocaleString('fr-FR');
     $('round').textContent='PLANCHE N° '+String(state.round).padStart(2,'0');
     $('count').textContent=popped.size+' / '+cells.length;
-    $('board-name').textContent=boards.layouts[state.layout].name;
+    $('board-name').textContent=surprises.get(state.event)?.name||surprises.layoutFor(state.layout,state.event,state.generated).name;
     $('fit').textContent=Math.round(z*100)+'%';
     const progression=talents.stats(talentState);
     $('hud-level').textContent='Niv. '+progression.level;
     $('hud-talent-points').hidden=!progression.points;
     $('hud-talent-points').textContent=progression.points;talentUI?.progress();updateSlideStatus(performance.now());
-    $('minus').disabled=z<=.5;$('plus').disabled=z>=3;
+    $('minus').disabled=z<=.5;$('plus').disabled=z>=maxZoom()-1e-6;
   }
   function next(now){
     if(!state.bag.length)state.bag=boards.shuffledBag(state.layout);
-    state.layout=state.bag.shift();state.palette=boards.nextPalette(state.palette);
+    state.event=surprises.roll();
+    const previousKind=state.generated?.kind;
+    state.generated=null;
+    const classicIndex=procedural.classicIndex(state.bag,state.round);
+    if(state.event==='secret')state.layout=0;
+    else if(state.event==='giant')state.layout=8;
+    else if(procedural.shouldGenerate(state.round)||classicIndex<0){
+      state.generated=procedural.generate(state.round,Math.random,previousKind);
+      // Indice classique de secours pour les anciennes versions du jeu.
+      const count=state.generated.rows.join('').replace(/0/g,'').length;
+      state.layout=boards.layouts.reduce((best,l,index)=>Math.abs(boards.cellsFor(index).length-count)<Math.abs(boards.cellsFor(best).length-count)?index:best,0);
+    }else state.layout=state.bag.splice(classicIndex,1)[0];
+    state.palette=boards.nextPalette(state.palette);
     state.round++;finishSlide();popped.clear();complete=null;born=now;idles.clear();
-    cells=boards.cellsFor(state.layout);const specials=catalog.freshSpecials(cells.length,[],null,talents.bonuses(talentState));gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
+    cells=surprises.cellsFor(state.layout,state.event,state.generated);const specials=surprises.specials(cells.length,state.event,talents.bonuses(talentState));gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
+    // À l'arrivée d'une grande planche, cadrage de jeu lisible plutôt que des bulles minuscules.
+    z=Math.min(maxZoom(),state.generated?Math.max(z,.65/baseScale()):z);
     // Le zoom est conservé; la caméra se recentre sur la nouvelle forme.
     if(down){down.x=0;down.y=0;down.a=down.lastA;down.b=down.lastB;}
     persist();updateHUD();
   }
   function baseScale(){
-    const layout=boards.layouts[state.layout];
+    const layout=surprises.layoutFor(state.layout,state.event,state.generated);
     // Ajuste la planche à l'écran, avec des bulles un peu plus grandes sur ordinateur.
-    return Math.max(.01,Math.min(1.65,(w-18)/(layout.rows[0].length*boards.step),(h-18)/(layout.rows.length*boards.step)));
+    return Math.max(.01,Math.min(state.event==='giant'?2.8:1.65,(w-18)/(layout.rows[0].length*boards.step),(h-18)/(layout.rows.length*boards.step)));
   }
   const scale=()=>baseScale()*z;
+  function maxZoom(){return state.generated?Math.max(3,Math.min(12,1.15/baseScale())):3}
   function scheduleIdle(){
     clearTimeout(idleTimer);
     idleTimer=setTimeout(()=>{
@@ -67,7 +82,7 @@
   function requestDraw(){if(!raf)raf=requestAnimationFrame(draw)}
   function draw(now){
     raf=0;
-    if(complete!==null&&now-complete>=fx.config.transition)next(now);
+    if(complete!==null&&now-complete>=(reduced?180:fx.config.transition))next(now);
     updateSlideStatus(now);
     for(const [i,a] of idles){if(now-a.time>=a.duration||popped.has(i))idles.delete(i)}
     const s=scale();
@@ -76,17 +91,26 @@
     ctx.imageSmoothingEnabled=false;
     const appearing=born!==null&&!reduced&&now-born<fx.config.appear;
     let shimmer=false;
+    const finishing=complete!==null&&!reduced;
+    const elapsed=finishing?now-complete:0;
     ctx.save();ctx.translate(w/2+x+shake.x,h/2+y+shake.y);ctx.scale(s,s);
     cells.forEach((cell,i)=>{
       // Ne pas dessiner les bulles complètement hors du cadre.
       if(Math.abs(cell.x*s+x)>w/2+40*s||Math.abs(cell.y*s+y)>h/2+40*s)return;
       ctx.save();ctx.translate(cell.x,cell.y);
       if(popped.has(i)){
-        ctx.globalAlpha=.25;ctx.drawImage(sprites.empty,-26.25,-26.25,52.5,52.5);
+        if(finishing){
+          const q=fx.completionProgress(elapsed,i,cells.length);
+          ctx.globalAlpha=.25*(1-q);
+          ctx.scale(1-.25*q,1-.25*q);
+          if(q<1)ctx.drawImage(sprites.empty,-26.25,-26.25,52.5,52.5);
+          ctx.restore();ctx.save();ctx.translate(cell.x,cell.y);
+          fx.renderCompletion(ctx,q,colorsFor(i));
+        }else{ctx.globalAlpha=.25;ctx.drawImage(sprites.empty,-26.25,-26.25,52.5,52.5);}
       }else{
         if(appearing)ctx.globalAlpha=Math.max(0,Math.min(1,(now-born)/fx.config.appear));
         if(idles.has(i))fx.idleTransform(ctx,now,idles.get(i));
-        ctx.drawImage(gold.has(i)?sprites.gold:diamond.has(i)?sprites.diamond:explosive.has(i)?sprites.explosive:sprites.get(state.skin,state.palette),-26.25,-26.25,52.5,52.5);
+        ctx.drawImage(gold.has(i)?sprites.gold:diamond.has(i)?sprites.diamond:explosive.has(i)?sprites.explosive:sprites.get(state.event==='rainbow'?'classic':state.skin,paletteFor(i)),-26.25,-26.25,52.5,52.5);
         if((gold.has(i)||diamond.has(i)||explosive.has(i))&&!reduced){
           shimmer=true;
           const sparkle=.5+.5*Math.sin(now/280+i*1.9);
@@ -102,7 +126,7 @@
       }
     });
     effects=effects.filter(r=>now-r.time<fx.config.reward);
-    effects.forEach(r=>fx.renderPop(ctx,now,r,reduced,state.zen));
+    effects.forEach(r=>{if(Math.abs(r.x*s+x)<w/2+65*s&&Math.abs(r.y*s+y)<h/2+65*s)fx.renderPop(ctx,now,r,reduced,state.zen)});
     ctx.restore();
     if(complete!==null||appearing||shake.active||idles.size||effects.length||shimmer||now<slideReadyAt)requestDraw();
   }
@@ -110,10 +134,10 @@
     w=Math.max(1,c.clientWidth);h=Math.max(1,c.clientHeight);
     const d=Math.min(3,window.devicePixelRatio||1);
     c.width=Math.max(1,Math.round(w*d));c.height=Math.max(1,Math.round(h*d));
-    requestDraw();
+    if(z>maxZoom()){z=maxZoom();persist();}updateHUD();requestDraw();
   }
   function zoom(v,px=w/2,py=h/2){
-    const nz=Math.min(3,Math.max(.5,v)),r=nz/z;
+    const nz=Math.min(maxZoom(),Math.max(.5,v)),r=nz/z;
     x=px-w/2-(px-w/2-x)*r;y=py-h/2-(py-h/2-y)*r;z=nz;
     persist();updateHUD();requestDraw();
   }
@@ -122,6 +146,8 @@
     const gx=(a-w/2-x)/scale(),gy=(b-h/2-y)/scale();
     return cells.findIndex(cell=>Math.hypot(gx-cell.x,gy-cell.y)<25);
   }
+  function paletteFor(i){return state.event==='rainbow'?(i+state.palette)%boards.palettes.length:state.palette}
+  function colorsFor(i){return state.event==='rainbow'?boards.palettes[paletteFor(i)]:catalog.get('skin',state.skin).colors||boards.palettes[state.palette]}
   function pop(i){
     if(i<0||popped.has(i)||complete!==null)return;
     const now=performance.now(),chain=catalog.chain(cells,popped,explosive,i,boards.step);
@@ -135,18 +161,17 @@
     talentState.xp+=chain.length;
     shakeAt=now;
     let soundSpecial='normal';
-    const normalColors=catalog.get('skin',state.skin).colors||boards.palettes[state.palette];
     for(const index of chain){
       popped.add(index);idles.delete(index);
       const special=gold.has(index)?'gold':diamond.has(index)?'diamond':explosive.has(index)?'explosive':'normal';
       if(index===i)soundSpecial=special;
       const reward=special==='gold'?catalog.goldReward:special==='diamond'?catalog.diamondReward:special==='normal'?talents.normalReward(talentState):1;
-      const colors=special==='gold'?catalog.goldColors:special==='diamond'?catalog.diamondColors:special==='explosive'?catalog.explosiveColors:normalColors;
+      const colors=special==='gold'?catalog.goldColors:special==='diamond'?catalog.diamondColors:special==='explosive'?catalog.explosiveColors:colorsFor(index);
       effects.push({...cells[index],time:now,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
       state.money+=reward;
     }
     audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial});
-    if(popped.size===cells.length)complete=now;
+    if(popped.size===cells.length){complete=now;audio.finish({volume:state.volume,muted:state.muted});}
     persist();updateHUD();requestDraw();return true;
   }
   function updateSlideStatus(now){
@@ -292,6 +317,6 @@
   LittlePop.shop.init({state,reduced,onChange:()=>{persist();updateHUD();requestDraw()}});
   $('game').classList.toggle('zen',state.zen);$('zen').setAttribute('aria-pressed',String(state.zen));
   new ResizeObserver(resize).observe(c);
-  if(popped.size===cells.length)next(performance.now());
-  updateHUD();persist();resize();scheduleIdle();
+  resize();if(popped.size===cells.length)next(performance.now());
+  updateHUD();persist();scheduleIdle();
 })();
