@@ -31,7 +31,7 @@ function makeGame(event=null,generate=false){
  const emit=(type,props)=>canvas.events[type]({clientX:650,clientY:330,button:0,buttons:1,pointerId:1,pointerType:'mouse',preventDefault(){},...props});
  function click(i){
    const s=state(), l=context.LittlePop.surprises.layoutFor(s.layout,s.event,s.generated), p=context.LittlePop.surprises.cellsFor(s.layout,s.event,s.generated)[i];
-   const scale=Math.min(s.event==='giant'?2.8:1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
+   const scale=Math.min(s.event==='mega'?4.2:s.event==='giant'?2.8:1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
    emit('pointerdown',{clientX:650+p.x*scale,clientY:330+p.y*scale});
  }
  return {state,advance,el,emit,click,context};
@@ -180,7 +180,7 @@ g.el('talents-open').onclick();g.el('talent-action').onclick();assert.deepEqual(
 g.el('talents-close').onclick();
 function coord(i){
  const s=g.state(),b=g.context.LittlePop.surprises,l=b.layoutFor(s.layout,s.event,s.generated),p=b.cellsFor(s.layout,s.event,s.generated)[i];
- const sc=Math.min(s.event==='giant'?2.8:1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
+ const sc=Math.min(s.event==='mega'?4.2:s.event==='giant'?2.8:1.65,(1300-18)/(l.rows[0].length*54),(660-18)/(l.rows.length*54))*s.zoom;
  return {clientX:650+p.x*sc,clientY:330+p.y*sc};
 }
 g.click(0);g.emit('pointermove',coord(5));g.advance(500);assert.equal(g.state().money,2);
@@ -245,20 +245,26 @@ for(const event of sp.events){
  g.click(35);assert.equal(g.state().money,1);assert.equal(g.state().round,1);
  g.advance(400);assert.equal(g.state().round,1);
  g.advance(41);const state=g.state();assert.equal(state.round,2);assert.equal(state.event,event.id);
- const n=g.context.LittlePop.surprises.cellsFor(state.layout,state.event).length;
+ const n=g.context.LittlePop.surprises.cellsFor(state.layout,state.event,state.generated).length;
  assert.equal(new Set([...state.gold,...state.diamond,...state.explosive]).size,state.gold.length+state.diamond.length+state.explosive.length);
  if(event.id==='golden')assert.equal(state.gold.length,n);
  if(event.id==='diamond')assert.ok(state.diamond.length>=Math.ceil(n*.06));
  if(event.id==='explosive')assert.ok(state.explosive.length>=Math.ceil(n*.14));
  if(event.id==='secret')assert.equal(n,36);
  if(event.id==='giant')assert.equal(n,16);
+ if(event.id==='mega'){assert.equal(n,9);assert.equal(state.zoom,1)}
+ if(event.id==='crystal'){assert.equal(n,16);assert.equal(state.diamond.length,n)}
+ if(event.id==='micro'){assert.equal(n,300);assert.equal(state.zoom,1)}
+ if(event.id==='pixel'){assert.ok(state.generated);assert.equal(state.pattern.kind,'pixel')}
+ if(event.id==='rainbow'){assert.ok(state.pattern);assert.ok(state.pattern.colors.some(c=>c.skin==='strawberry'))}
  g=makeGame();assert.deepEqual(g.state(),state);
  g.click(0);assert.ok(g.state().money>1);assert.ok(g.state().popped.includes(0));
+ if(event.id==='crystal')assert.equal(g.state().money,51);
 }
 const endSound=audio.finishSamples(44100);
 assert.equal(endSound[0],0);assert.equal(endSound[endSound.length-1],0);assert.ok(endSound.every(Number.isFinite));
 assert.ok(Math.max(...endSound.map(Math.abs))<.35);
-console.log('OK : 6 surprises exclusives, gains, sauvegarde/reprise, animation 440 ms, son de transition doux.');
+console.log('OK : 10 surprises exclusives, gains, sauvegarde/reprise, animation 440 ms, son de transition doux.');
 
 // V0.7 : plusieurs milliers de formes testées, limites et sauvegarde exacte.
 const proc=g.context.LittlePop.procedural;
@@ -357,3 +363,39 @@ storage.set(t.key,JSON.stringify({...rich,equipped:null,disabled:['bonus1']}));
 g=makeGame();g.emit('pointerdown',gap);assert.equal(g.state().money,0);
 g.click(14);assert.equal(g.state().money,1);g.click(14);assert.equal(g.state().money,1);
 console.log('OK : interstices, ancre éclatée/absente, spam, pas de double gain, clic individuel inchangé.');
+
+// V0.8.6 : motifs sauvegardés, couleurs acquises uniquement, réactions visuelles sans gains.
+const mosaic=g.context.LittlePop.surprises;
+assert.equal(mosaic.get('rainbow').chance,.10);
+assert.ok(Math.abs(['crystal','micro','mega','pixel'].reduce((sum,id)=>sum+mosaic.get(id).chance,0)-.003)<1e-10);
+const owned=['classic','mint','galaxy'];
+const layout0=g.context.LittlePop.boards.layouts[0],grid0=g.context.LittlePop.boards.cellsFor(0);
+const foundKinds=new Set();
+for(let i=0;i<200;i++){
+ const pat=mosaic.makePattern(owned,rand);
+ foundKinds.add(pat.kind);assert.ok(pat.colors.some(c=>c.skin!=='classic'));
+ assert.ok(pat.colors.every(c=>owned.includes(c.skin)));
+ assert.equal(JSON.stringify(mosaic.validatePattern(pat,owned,'rainbow')),JSON.stringify(pat));
+ const choices=grid0.map(c=>mosaic.colorAt(pat,c,layout0));
+ assert.ok(new Set(choices.map(c=>c.skin+':'+c.palette)).size>=2);
+ assert.ok(choices.every(c=>pat.colors.includes(c)));
+}
+assert.equal(foundKinds.size,4);
+const locked=mosaic.makePattern(['classic','lava'],()=>.1);
+assert.equal(mosaic.validatePattern(locked,['classic'],'rainbow'),null);
+assert.equal(mosaic.validatePattern(locked,['classic','lava'],null),null);
+const mosaicSaved={...baselinePower,ownedSkins:owned,skin:'classic',event:'rainbow',pattern:mosaic.makePattern(owned,rand),life:true};
+storage.set('little-pop.v1',JSON.stringify(mosaicSaved));storage.set(t.key,JSON.stringify({...rich,equipped:null,disabled:['bonus1']}));
+g=makeGame();
+const originalPattern=g.state().pattern;
+let ripplesSeen=0;
+const fx86=g.context.LittlePop.effects,transform86=fx86.idleTransform;
+fx86.idleTransform=(ctx,now,idle)=>{if(idle.type===4)ripplesSeen++;transform86(ctx,now,idle)};
+g.click(14);g.advance(80);
+assert.equal(ripplesSeen,8);assert.equal(g.state().money,1);assert.deepEqual(g.state().popped,[14]);
+g.advance(250);assert.equal(ripplesSeen,8);
+g=makeGame();assert.deepEqual(g.state().pattern,originalPattern);assert.equal(g.state().money,1);
+g.el('life').checked=false;g.el('life').onchange();
+let disabledRipples=0;g.context.LittlePop.effects.idleTransform=()=>{disabledRipples++};
+g.click(15);g.advance(80);assert.equal(disabledRipples,0);assert.equal(g.state().money,2);
+console.log('OK : 4 mosaïques, skins acquis uniquement, couleur stable, raretés, réaction limitée sans pop supplémentaire.');

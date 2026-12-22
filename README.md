@@ -1,6 +1,13 @@
-# PopIt! — v0.8.5
+# PopIt! — v0.8.6
 
 Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépendances, sans installation, sans serveur applicatif.
+
+## V0.8.6 — Mosaïques et petites surprises
+
+- Mosaïque : 10 % des nouvelles planches (remplace le précédent arc-en-ciel à 5 %). Rayures, diagonales, anneaux et spirales avec 3 à 5 couleurs choisies parmi les six palettes classiques et les skins achetés. Si un skin payant est acquis, au moins un est inclus dans la sélection. Les autres planches gardent leur apparence habituelle. Les couleurs du motif sont sauvegardées et ne changent pas en cours de planche.
+- Après un pop, les voisines intactes réagissent brièvement (190 ms). Purement visuel, sans gain, sans effet domino, maximum 32 animations de réaction en même temps. Respecte l'option Bulles vivantes et la réduction des mouvements.
+- Quatre surprises exclusives supplémentaires : trésor de diamant (0,05 %, 16 bulles à 50 pièces), microbulles (0,10 %, 300 bulles, zoom initial 100 %), XXL (0,05 %, 9 très grandes bulles, zoom initial 100 %), champignon pixel (0,10 %, forme originale et trois couleurs).
+- Sauvegarde V3 conservée. Le champ facultatif `pattern` fige les couleurs ; un retour à V0.8.5 peut faire perdre le motif, et une planche XXL peut redevenir le mini carré classique. Les pièces, XP et achats déjà enregistrés restent disponibles.
 
 ## V0.8.5 — Optimisation du moteur
 
@@ -75,7 +82,7 @@ Petit jeu de bulles pixel art, en français. HTML, CSS et JavaScript sans dépen
 
 ### Mise à jour et retour arrière
 
-Décompressez l'archive V0.8.5. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.5 - optimisation du moteur`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
+Décompressez l'archive V0.8.6. Dans GitHub, importez le contenu racine et le dossier `js` entier dans **un seul commit** nommé `v0.8.6 - mosaïques et surprises`. GitHub Pages redéploie ensuite. Vous pouvez d'abord tester localement sans toucher au dépôt.
 
 Pour revenir en arrière avec GitHub Desktop, clonez le dépôt si nécessaire, sélectionnez **History**, clic droit sur le commit V0.5.0, **Revert Changes in Commit**, puis **Push origin**. Cela crée un nouveau commit d'annulation qui conserve l'historique. Alternative : réimportez les fichiers V0.4.0 en un seul commit, les nouveaux scripts ne seront plus chargés. Ne réinitialisez pas le stockage du navigateur.
 

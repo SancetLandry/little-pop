@@ -15,6 +15,7 @@ LittlePop.effects = (() => {
     if(idle.type===1)ctx.scale(1+.085*v,1-.085*v);
     if(idle.type===2){ctx.translate(0,-3.125*p);ctx.rotate(.055*v)}
     if(idle.type===3){ctx.translate(2.25*v,-1.5*p);ctx.rotate(.09*v);ctx.scale(1+.025*p,1+.025*p)}
+    if(idle.type===4){ctx.translate(idle.dx*2.2*v,idle.dy*2.2*v);ctx.scale(1+.045*p,1-.045*p)}
   }
   function star(ctx,x,y,s){
     ctx.beginPath();ctx.moveTo(x,y-s);ctx.lineTo(x+s*.25,y-s*.25);ctx.lineTo(x+s,y);

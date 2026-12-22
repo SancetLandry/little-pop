@@ -19,14 +19,14 @@
   let spriteList=[],colorList=[],specialList=[];
   const classicCounts=boards.layouts.map((_,i)=>boards.cellsFor(i).length);
   function refreshBoardAssets(){
-    const skin=state.event==='rainbow'?'classic':state.skin;
-    const skinColors=catalog.get('skin',state.skin).colors;
-    spriteList=cells.map((_,i)=>gold.has(i)?sprites.gold:diamond.has(i)?sprites.diamond:explosive.has(i)?sprites.explosive:sprites.get(skin,paletteFor(i)));
-    colorList=cells.map((_,i)=>state.event==='rainbow'?boards.palettes[paletteFor(i)]:skinColors||boards.palettes[state.palette]);
+    const legacySkin=state.event==='rainbow'?'classic':state.skin;
+    const cosmetics=cells.map((cell,i)=>state.pattern?surprises.colorAt(state.pattern,cell,boardLayout):{skin:legacySkin,palette:paletteFor(i)});
+    spriteList=cosmetics.map(({skin,palette},i)=>gold.has(i)?sprites.gold:diamond.has(i)?sprites.diamond:explosive.has(i)?sprites.explosive:sprites.get(skin,palette));
+    colorList=cosmetics.map(({skin,palette})=>catalog.get('skin',skin).colors||boards.palettes[palette]);
     specialList=cells.map((_,i)=>gold.has(i)||diamond.has(i)||explosive.has(i));
   }
   function computeScale(){
-    fitScale=Math.max(.01,Math.min(state.event==='giant'?2.8:1.65,(w-18)/(boardLayout.rows[0].length*boards.step),(h-18)/(boardLayout.rows.length*boards.step)));
+    fitScale=Math.max(.01,Math.min(state.event==='mega'?4.2:state.event==='giant'?2.8:1.65,(w-18)/(boardLayout.rows[0].length*boards.step),(h-18)/(boardLayout.rows.length*boards.step)));
     viewKey='';
   }
   function visibleCells(s){
@@ -62,10 +62,12 @@
     if(!state.bag.length)state.bag=boards.shuffledBag(state.layout);
     state.event=surprises.roll();
     const previousKind=state.generated?.kind;
-    state.generated=null;
+    state.generated=null;state.pattern=null;
     const classicIndex=procedural.classicIndex(state.bag,state.round);
     if(state.event==='secret')state.layout=0;
-    else if(state.event==='giant')state.layout=8;
+    else if(['giant','crystal','mega'].includes(state.event))state.layout=8;
+    else if(state.event==='micro')state.layout=19;
+    else if(state.event==='pixel'){state.layout=0;state.generated=surprises.pixelShape();}
     else if(procedural.shouldGenerate(state.round)||classicIndex<0){
       state.generated=procedural.generate(state.round,Math.random,previousKind);
       // Indice classique de secours pour les anciennes versions du jeu.
@@ -73,12 +75,13 @@
       state.layout=boards.layouts.reduce((best,l,index)=>Math.abs(classicCounts[index]-count)<Math.abs(classicCounts[best]-count)?index:best,0);
     }else state.layout=state.bag.splice(classicIndex,1)[0];
     state.palette=boards.nextPalette(state.palette);
+    if(['rainbow','pixel'].includes(state.event))state.pattern=surprises.makePattern(state.ownedSkins,Math.random,state.event==='pixel');
     state.round++;clearPreview();pendingVisual.clear();popped.clear();complete=null;born=now;idles.clear();
     cells=surprises.cellsFor(state.layout,state.event,state.generated);const specials=surprises.specials(cells.length,state.event,talents.bonuses(talentState));gold=new Set(specials.gold);diamond=new Set(specials.diamond);explosive=new Set(specials.explosive);x=0;y=0;keyboardIndex=-1;
     state.gold=specials.gold;state.diamond=specials.diamond;state.explosive=specials.explosive;
     boardLayout=surprises.layoutFor(state.layout,state.event,state.generated);computeScale();refreshBoardAssets();revision++;
     // À l'arrivée d'une grande planche, cadrage de jeu lisible plutôt que des bulles minuscules.
-    z=Math.min(maxZoom(),state.generated?Math.max(z,.65/baseScale()):z);
+    z=['micro','mega'].includes(state.event)?1:Math.min(maxZoom(),state.generated?Math.max(z,.65/baseScale()):z);
     // Le zoom est conservé; la caméra se recentre sur la nouvelle forme.
     if(down){down.x=0;down.y=0;down.a=down.lastA;down.b=down.lastB;}
     persist();updateHUD();
@@ -186,6 +189,22 @@
     return talents.snap(gx,gy,boardLayout.rows[0].length,boardLayout.rows.length,boards.step);
   }
   function paletteFor(i){return state.event==='rainbow'?(i+state.palette)%boards.palettes.length:state.palette}
+  function rippleNeighbors(chain,now,activated){
+    if(reduced||!state.life)return;
+    const step=boards.step,limit=32;
+    let active=0;for(const a of idles.values())if(a.type===4)active++;
+    for(let k=0;k<chain.length&&active<limit;k++){
+      const p=cells[chain[k]];
+      for(let dy=-1;dy<=1&&active<limit;dy++)for(let dx=-1;dx<=1&&active<limit;dx++){
+        if(!dx&&!dy)continue;
+        const j=talents.lookup(cells,p.x+dx*step,p.y+dy*step);
+        if(j<0||popped.has(j)||idles.get(j)?.type===4)continue;
+        const len=Math.hypot(dx,dy);
+        idles.set(j,{type:4,dx:dx/len,dy:dy/len,time:now+(activated?Math.min(k,10)*22:0)+12,duration:190});
+        active++;
+      }
+    }
+  }
   function pop(i){
     if(complete!==null)return;
     const now=performance.now(),bonus=talents.bonuses(talentState);
@@ -207,6 +226,7 @@
       effects.push({...cells[index],time:now+delay,angle:Math.random()*Math.PI*2,colors:colors.slice(0,3),kind:state.effect,special,golden:special==='gold',reward});
       state.money+=reward;
     }
+    rippleNeighbors(chain,now,activated);
     audio.play(state.sound,{volume:state.volume,muted:state.muted,count:chain.length,special:soundSpecial,stagger:activated?.042:.018});
     if(popped.size===cells.length){complete=now+lastDelay;audio.finish({volume:state.volume,muted:state.muted,delay:lastDelay});}
     revision++;refreshPreview();persist();updateHUD();requestDraw();return true;
